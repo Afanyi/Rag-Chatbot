@@ -1,21 +1,23 @@
 image: node:22-alpine
-stages: [build]
-variables: { NEXT_TELEMETRY_DISABLED: "1", CI: "true" }
 
-before_script:
-  - cd frontend
-  - npm ci
+stages:
+  - build
+
+variables:
+  NEXT_TELEMETRY_DISABLED: "1"
+  CI: "true"
 
 build_frontend:
   stage: build
+  before_script:
+    - "npm ci --prefix frontend"
   script:
-    - npm run build
-    - ls -la .next || true
-    - test -d .next || (echo "ERROR: .next not found after build" && exit 1)
+    - "npm run build --prefix frontend"
+    - "ls -la frontend/.next || true"
+    - 'test -d frontend/.next || { echo "ERROR: .next not found after build"; exit 1; }'
   artifacts:
     when: on_success
     expire_in: 1 week
-    # IMPORTANT: still relative to repo root
     paths:
       - frontend/.next
   only:
