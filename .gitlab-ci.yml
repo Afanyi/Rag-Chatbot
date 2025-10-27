@@ -1,0 +1,24 @@
+image: node:20-alpine
+
+stages:
+  - build
+
+variables:
+  NEXT_TELEMETRY_DISABLED: "1"
+  CI: "true"
+
+before_script:
+  - npm ci
+
+build_app:
+  stage: build
+  script:
+    - npm run build
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - .next
+  only:
+    - branches
+    - merge_requests

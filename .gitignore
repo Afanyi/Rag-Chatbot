@@ -1,0 +1,26 @@
+# Dependencies
+**/node_modules/
+
+# Builds / outputs
+**/.next/
+**/dist/
+**/build/
+**/out/
+
+# Env files (keep .env.example if you have one)
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# (future) Python
+.venv/
+__pycache__/
