@@ -1,0 +1,33 @@
+services:
+  frontend:
+    build:
+      context: ./frontend         # folder that contains Dockerfile + package.json
+      # dockerfile: Dockerfile    # (optional) only if your file has a custom name
+    container_name: frontend
+    working_dir: /app
+    environment:
+      NODE_ENV: development
+      HOSTNAME: 0.0.0.0
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_DISABLE_TURBOPACK: "1"  # needed on Alpine
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app            # mount only the frontend sources
+    restart: unless-stopped
+
+  # backend:
+  #   build:
+  #     context: ./backend
+  #   container_name: backend
+  #   ports:
+  #     - "8000:8000"
+  #   depends_on:
+  #     - frontend
+
+  # llm:
+  #   image: your-llm-image
+  #   container_name: llm
+  #   environment: {}
+  #   ports:
+  #     - "9000:9000"
