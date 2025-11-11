@@ -24,3 +24,5 @@ Thumbs.db
 # (future) Python
 .venv/
 __pycache__/
+
+data/chroma/
