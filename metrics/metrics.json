@@ -1,15 +1,17 @@
 {
-  "total_requests": 225,
+  "total_requests": 343,
   "total_errors": 2,
-  "total_latency_ms": 309.56560000777245,
+  "total_latency_ms": 466.8479000683874,
   "per_path_requests": {
     "/ping": 2,
     "/favicon.ico": 1,
     "/crash": 2,
     "/monitoring/dashboard": 6,
     "/monitoring/health": 1,
-    "/monitoring/stats": 107,
-    "/monitoring/errors": 106
+    "/monitoring/stats": 164,
+    "/monitoring/errors": 163,
+    "/docs": 2,
+    "/openapi.json": 2
   },
   "per_path_errors": {
     "/crash": 2
