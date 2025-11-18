@@ -10,11 +10,8 @@ mit Test-Requests überprüfen.
 Zuerst prüfen, ob bereits ein *venv*-Ordner existiert.
 
 1.  Öffne dein Terminal und gib folgenden Befehl ein:
-
-```{=html}
-<!-- -->
-```
-    ls
+    
+ls
 
 Wenn du einen Ordner namens **venv** siehst, kannst du direkt weiter
 machen.\
@@ -26,7 +23,7 @@ Falls nicht, erstelle die virtuelle Umgebung mit:
 
 **Windows (PowerShell):**
 
-    .env\Scripts\Activate.ps1
+    .\venv\Scripts\Activate.ps1
 
 Falls dieser Befehl nicht funktioniert, vorher einmalig:
 
