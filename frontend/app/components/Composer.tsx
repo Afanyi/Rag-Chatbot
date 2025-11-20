@@ -4,14 +4,14 @@ import { useState } from 'react';
 
 export default function Composer({
   onSend,
-  disabled
+  disabled,
 }: {
   onSend: (text: string) => void;
   disabled?: boolean;
 }) {
   const [text, setText] = useState('');
 
-  const submit = () => {
+  const send = () => {
     const t = text.trim();
     if (!t) return;
     onSend(t);
@@ -19,23 +19,24 @@ export default function Composer({
   };
 
   return (
-    <div className="composer">
-      <input
-        className="input"
-        placeholder="Type a message…"
-        value={text}
-        onChange={e => setText(e.target.value)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            submit();
-          }
-        }}
-        disabled={disabled}
-      />
-      <button className="send" onClick={submit} disabled={disabled || !text.trim()}>
-        Send
-      </button>
+    <div className="composer-wrap">
+      <div className="composer">
+        <textarea
+          className="input"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Write a message..."
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            }
+          }}
+        />
+        <button className="send" onClick={send} disabled={disabled}>
+          Send
+        </button>
+      </div>
     </div>
   );
 }

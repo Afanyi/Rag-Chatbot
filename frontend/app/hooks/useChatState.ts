@@ -1,52 +1,94 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Message } from '../../lib/types';
-import { useWsStream } from './useWsStream';
-import { uid } from '../../lib/uid';
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10);
+}
 
 export function useChatState() {
   const [messages, setMessages] = useState<Message[]>([
-    { id: uid(), role: 'bot', text: 'Hi! Ask me anything.', timestamp: Date.now() }
+    {
+      id: uid(),
+      role: 'bot',
+      text:
+        'Hi! I am your Business Insight / HR chatbot. Ask me something about the policies.',
+      timestamp: Date.now(),
+    },
   ]);
+
   const [pending, setPending] = useState(false);
+  const [connected, setConnected] = useState(false);
 
-  const wsUrl = process.env.NEXT_PUBLIC_WS_URL;
-  const { connected, send } = useWsStream(wsUrl);
-
-  const sendMessage = useCallback((text: string) => {
-    const userMessage: Message = { id: uid(), role: 'user', text, timestamp: Date.now() };
-    setMessages(prev => [...prev, userMessage]);
-    setPending(true);
-
-    // If a websocket is configured, try sending there
-    if (connected && send) {
-      send(JSON.stringify({ type: 'user_message', text }));
-      // For now, also append a local echo after a short delay
-      setTimeout(() => {
-        setMessages(prev => [
-          ...prev,
-          { id: uid(), role: 'bot', text: `Echo: ${text}`, timestamp: Date.now() }
-        ]);
-        setPending(false);
-      }, 400);
-      return;
-    }
-
-    // No backend yet: simulate a very small reply
-    setTimeout(() => {
-      setMessages(prev => [
-        ...prev,
-        { id: uid(), role: 'bot', text: `🤖 ${text}`, timestamp: Date.now() }
-      ]);
-      setPending(false);
-    }, 350);
-  }, [connected, send]);
-
-  // Optional: receive messages from WS (if your backend sends them)
+  // Simple connectivity check against /ping
   useEffect(() => {
-    // handled inside useWsStream via onmessage -> call setMessages there if needed
+    async function ping() {
+      try {
+        const res = await fetch(`${API_BASE_URL}/ping`);
+        setConnected(res.ok);
+      } catch {
+        setConnected(false);
+      }
+    }
+    ping();
   }, []);
 
-  return useMemo(() => ({ messages, sendMessage, pending }), [messages, sendMessage, pending]);
+  const send = useCallback(async (text: string) => {
+    const id = uid();
+    const now = Date.now();
+
+    // Add user message locally
+    const userMessage: Message = {
+      id,
+      role: 'user',
+      text,
+      timestamp: now,
+    };
+    setMessages(prev => prev.concat(userMessage));
+    setPending(true);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: text }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Backend responded with status ${res.status}`);
+      }
+
+      const data: { answer: string; sources?: unknown[] } = await res.json();
+
+      const botMessage: Message = {
+        id: `${id}-answer`,
+        role: 'bot',
+        text: data.answer,
+        timestamp: Date.now(),
+      };
+
+      setMessages(prev => prev.concat(botMessage));
+      setConnected(true);
+    } catch (err: any) {
+      const errorMessage: Message = {
+        id: `${id}-error`,
+        role: 'bot',
+        text: `Error while talking to the backend: ${
+          err?.message ?? String(err)
+        }`,
+        timestamp: Date.now(),
+      };
+      setMessages(prev => prev.concat(errorMessage));
+      setConnected(false);
+    } finally {
+      setPending(false);
+    }
+  }, []);
+
+  // This object is what ChatPage destructures
+  return { messages, send, pending, connected };
 }

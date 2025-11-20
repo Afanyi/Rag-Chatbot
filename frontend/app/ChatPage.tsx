@@ -1,24 +1,35 @@
 'use client';
 
+import { useCallback } from 'react';
 import ChatWindow from './components/ChatWindow';
 import Composer from './components/Composer';
 import { useChatState } from './hooks/useChatState';
 
 export default function ChatPage() {
-  const { messages, sendMessage, pending } = useChatState();
+  const { messages, send, pending, connected } = useChatState();
+
+  const handleSend = useCallback(
+    (text: string) => {
+      if (typeof send === 'function') {
+        send(text);
+      } else {
+        // Failsafe: avoid crashing the UI
+        // You can also show a toast here if you want
+        console.error('send is not a function at runtime:', send);
+      }
+    },
+    [send],
+  );
 
   return (
-    <main className="page">
-      <section className="chat-card">
-        <header className="chat-header">
+    <main className="container">
+      <section className="card">
+        <div className="header">
           <h1>Chat</h1>
-        </header>
-
+          <small>Backend: {connected ? 'reachable' : 'not reachable'}</small>
+        </div>
         <ChatWindow messages={messages} />
-
-        <footer className="composer-wrap">
-          <Composer onSend={sendMessage} disabled={pending} />
-        </footer>
+        <Composer onSend={handleSend} disabled={pending} />
       </section>
     </main>
   );

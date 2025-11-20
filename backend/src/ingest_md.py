@@ -1,55 +1,64 @@
 import os
 os.environ["ANONYMIZED_TELEMETRY"] = "false"
+os.environ["CHROMA_DISABLE_TELEMETRY"] = "1"
+
 from pathlib import Path
+from typing import List, Tuple
 
 import chromadb
 from chromadb.config import Settings
 from sentence_transformers import SentenceTransformer
 
+from config import Config
+
 
 # === Paths ===
-BASE_DIR = Path(__file__).resolve().parent.parent  # e.g., /ws25_26_apip_do1_grp02
-DOCS_PATH = BASE_DIR / "data" / "hr_policies"     # folder where your .md files are
-CHROMA_PATH = BASE_DIR / "data" / "chroma"        # persistent vector storage
+BASE_DIR = Path(__file__).resolve().parent  # Projektroot, in dem auch app.py liegt
 
-# === Embedding Model (local, no OpenAI) ===
-EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+DOCS_PATH = (BASE_DIR / Config.DATA_PATH / "hr_policies").resolve()
+CHROMA_PATH = (BASE_DIR / Config.CHROMA_PATH).resolve()
+
+# === Embedding Model (lokal, kein Cloud-Zwang) ===
+if "/" in Config.EMBEDDING_MODEL:
+    EMBEDDING_MODEL_NAME = Config.EMBEDDING_MODEL
+else:
+    EMBEDDING_MODEL_NAME = f"sentence-transformers/{Config.EMBEDDING_MODEL}"
+
 embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
 
 
-def load_markdown_files(docs_path: Path):
+def load_markdown_files(docs_path: Path) -> List[Tuple[str, str, dict]]:
     """
-    Load all .md files from the given directory.
-    Returns a list of (doc_id, text, metadata) tuples.
+    Lädt alle .md Dateien aus docs_path.
+    Rückgabe: Liste von (doc_id, text, metadata).
     """
-    documents = []
+    documents: List[Tuple[str, str, dict]] = []
 
     if not docs_path.exists():
         raise FileNotFoundError(f"Docs folder not found: {docs_path}")
 
-    print("Files in docs_path:", list(docs_path.iterdir()))
+    print("Files in docs_path:", list(docs_path.rglob("*.md")))
     for path in docs_path.rglob("*.md"):
         text = path.read_text(encoding="utf-8")
         if not text.strip():
             continue
 
-        doc_id = str(path.relative_to(docs_path))  # e.g., "vacation_policy.md"
+        doc_id = str(path.relative_to(docs_path))  # z.B. "urlaub.md"
         metadata = {"source": str(path)}
         documents.append((doc_id, text, metadata))
 
     return documents
 
 
-def simple_markdown_split(text: str, max_chars: int = 800):
+def simple_markdown_split(text: str, max_chars: int = 800) -> list[str]:
     """
-    Simple chunking logic:
-    - Splits by headings or blank lines
-    - Groups lines up to max_chars per chunk
-    This is lightweight and works well for handbooks.
+    Sehr einfache Chunking-Logik:
+    - Splittet grob über Überschriften / Leerzeilen
+    - Packt Zeilen bis max_chars in einen Chunk
     """
     lines = text.splitlines()
-    chunks = []
-    buffer = []
+    chunks: list[str] = []
+    buffer: list[str] = []
 
     def flush_buffer():
         chunk_text = "\n".join(buffer).strip()
@@ -57,19 +66,21 @@ def simple_markdown_split(text: str, max_chars: int = 800):
             chunks.append(chunk_text)
 
     for line in lines:
-        # Split on headings
+        # Neue Sektion bei Überschrift
         if line.startswith("#"):
             if buffer:
                 flush_buffer()
                 buffer.clear()
             buffer.append(line)
-        else:
-            buffer.append(line)
+            continue
 
-        # Limit chunk size
-        if sum(len(l) for l in buffer) > max_chars:
+        # wenn das Hinzufügen der Zeile den Chunk zu groß machen würde → flush
+        tentative = "\n".join(buffer + [line])
+        if len(tentative) > max_chars and buffer:
             flush_buffer()
             buffer.clear()
+
+        buffer.append(line)
 
     if buffer:
         flush_buffer()
@@ -79,18 +90,18 @@ def simple_markdown_split(text: str, max_chars: int = 800):
 
 def get_chroma_collection():
     """
-    Creates or loads a persistent ChromaDB collection for HR policies.
+    Erstellt oder lädt eine persistente ChromaDB-Collection für HR-Policies.
     """
     CHROMA_PATH.mkdir(parents=True, exist_ok=True)
 
     client = chromadb.PersistentClient(
         path=str(CHROMA_PATH),
-        settings=Settings(allow_reset=True)
+        settings=Settings(allow_reset=True),
     )
 
     collection = client.get_or_create_collection(
-        name="hr-policies",
-        metadata={"description": "GitLab Handbook HR section (markdown chunks)"}
+        name=Config.COLLECTION_NAME,
+        metadata={"description": "HR / Business Insight markdown chunks"},
     )
 
     return collection
@@ -98,8 +109,8 @@ def get_chroma_collection():
 
 def ingest():
     """
-    Load markdown files, split into chunks, compute embeddings,
-    and store them in ChromaDB.
+    Markdown-Dateien laden, in Chunks splitten, Embeddings berechnen
+    und in ChromaDB speichern.
     """
     collection = get_chroma_collection()
     docs = load_markdown_files(DOCS_PATH)
@@ -108,7 +119,10 @@ def ingest():
         print(f"No .md files found in {DOCS_PATH}")
         return
 
-    ids, contents, metadatas = [], [], []
+    ids: list[str] = []
+    contents: list[str] = []
+    metadatas: list[dict] = []
+
     print(f"Found {len(docs)} markdown document(s). Chunking and embedding...")
 
     counter = 0
@@ -131,12 +145,16 @@ def ingest():
     embeddings = embedding_model.encode(contents, show_progress_bar=True).tolist()
 
     print("Upserting data into Chroma...")
-    collection.upsert(ids=ids, documents=contents, embeddings=embeddings, metadatas=metadatas)
+    collection.upsert(
+        ids=ids,
+        documents=contents,
+        embeddings=embeddings,
+        metadatas=metadatas,
+    )
 
     print("Ingestion completed successfully.")
 
 
 if __name__ == "__main__":
-    collection = get_chroma_collection()
-    print(f"Looking for markdown files in: {DOCS_PATH.resolve()}")
+    print(f"Looking for markdown files in: {DOCS_PATH}")
     ingest()
