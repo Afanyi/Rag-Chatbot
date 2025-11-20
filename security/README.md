@@ -1,150 +1,122 @@
-1. dependency_check.py
+# 🔒 Security Toolkit
 
-Zweck: Sicherheitsanalyse der installierten Python-Abhängigkeiten.
-Dieses Skript prüft, ob Pakete aus pip install bekannte Schwachstellen (CVE) enthalten.
+Ce dossier contient les outils de sécurité pour analyser et tester le projet.
 
-                                            ###Funktionsweise im Detail: ###
+## 📋 Vue d'ensemble
 
-                                    1) Überprüfen, ob pip-audit installiert ist
+| Script | Objectif | Sortie |
+|--------|----------|--------|
+| `dependency_check.py` | Analyse des vulnérabilités des dépendances Python | `dependency_report.json` |
+| `run_bandit.py` | Analyse statique de sécurité du code Python | `bandit_report.json` |
+| `endpoint_smoketests.py` | Tests de base des endpoints API | Sortie console |
 
-    Das Skript testet zuerst, ob das Tool verfügbar ist. Falls nicht, wird eine klare Fehlermeldung ausgegeben und das Programm beendet.
+---
 
-                                    2) Ausführen des Dependency Vulnerability Scans
-    [pip-audit -f json]
+## 🔍 Scripts détaillés
 
+### 1. dependency_check.py
 
-    scannt das gesamte Python-Environment
+**Objectif :** Analyse des vulnérabilités des dépendances Python installées
 
-    sucht nach bekannten Sicherheitslücken
+**Fonctionnement :**
+1. Vérifie si `pip-audit` est installé
+2. Scanne toutes les dépendances Python
+3. Génère un rapport JSON des vulnérabilités
+4. Affiche un résumé dans le terminal
 
-                                    3) Speichern des Reports
+**Utilisation :**
+```bash
+python dependency_check.py
+```
 
-    Der JSON-Report wird automatisch unter:
+**Prérequis :**
+```bash
+pip install pip-audit
+```
 
-    --dependency_report.json
+---
 
+### 2. run_bandit.py
 
-    abgelegt.
+**Objectif :** Analyse statique de sécurité du code Python
 
-                                    4) Zusammenfassung im Terminal
+**Détecte :**
+- Fonctions dangereuses (`eval`, `pickle`, etc.)
+- Secrets codés en dur
+- Entrées utilisateur non protégées
+- Opérations système risquées
+- Imports problématiques
 
-Das Skript gibt direkt aus:
+**Utilisation :**
+```bash
+python run_bandit.py
+```
 
-“Keine Sicherheitslücken gefunden”
-oder
+**Commande exécutée :**
+```bash
+bandit -r . -f json -o bandit_report.json
+```
 
-“X Schwachstellen gefunden”
+---
 
-###Ausführen:
-[python dependency_check.py]
+### 3. endpoint_smoketests.py
 
-                                    I- run_bandit.py
+**Objectif :** Tests de base pour vérifier le bon fonctionnement de l'API
 
-            Zweck: Statische Sicherheitsanalyse des Python-Codes.
-            Mit Bandit wird der gesamte Projektcode nach riskanten Mustern durchsucht.
+**Tests effectués :**
+- **GET /ping** : Vérification que le serveur répond
+- **POST /message** : Test avec données invalides
 
-             --Funktionsweise im Detail:
-            Bandit prüft unter anderem:
-
-            Unsichere Funktionen (eval, pickle, …)
-
-            Hard-coded Secrets
-
-            Ungeschützte Benutzerinputs
-
-            Gefährliche File-System-Operationen
-
-            Problematische Imports
-
-            Code Smells
-
-            Ausführung:
-            [bandit -r . -f json -o bandit_report.json]
-
-
-            -r . → rekursiv durchsucht das komplette Projekt
-
-            -f json → strukturierter Report
-
-            -o bandit_report.json → Datei wird gespeichert
-
-                             Ergebnis:
-
-Ein vollständiger JSON-Sicherheitsbericht über alle .py Dateien.
-
-                   ▶Ausführen:
-              [python run_bandit.py]
-
-II. endpoint_smoketests.py
-
-Zweck: Minimaltests, die sicherstellen, dass das Backend auf grundlegende Anfragen korrekt reagiert.
-
-Dies ist kein vollständiger Test — sondern ein Smoke Test, um sicherzustellen:
-
-Der Server läuft
-
-Er antwortet korrekt
-
-Er stürzt nicht ab bei ungültigen Inputs
-
-' Funktionsweise im Detail:
-1) Test des Health Endpoints /ping
-
-Das Skript sendet eine GET-Anfrage und erwartet einen Statuscode:
-
-200 OK
-
-2) Test eines invaliden Inputs für /message
-
-Es wird absichtlich ein falscher Datentyp geschickt:
-
-{"text": 123}
-
-
-Der Server sollte:
-
-sauber einen Fehler zurückgeben (400 oder 422)
-
-nicht crashen
-
-3) Automatisierter Ablauf
-
-Alle Tests werden nacheinander ausgeführt und die Statuscodes im Terminal ausgegeben.
-
-▶ Ausführen:
+**Utilisation :**
+```bash
 python endpoint_smoketests.py
+```
 
-                          Testergebnisse
+**Configuration :**
+Modifier `BASE_URL` selon votre environnement (défaut: `http://localhost:3000`)
 
-After running all scripts, you will get:
+---
 
-Datei	Bedeutung
-dependency_report.json	Liste der sicheren und unsicheren Python-Abhängigkeiten
-bandit_report.json	Analyse sicherheitskritischer Code-Stellen
-Terminal-Ausgabe	Ergebnisse der Smoke Tests
+## 🚀 Exécution complète
 
-                    Damit erhältst du:
+Pour lancer tous les tests de sécurité :
 
-                    - Risikoanalyse der Abhängigkeiten
+```bash
+# 1. Analyse des dépendances
+python dependency_check.py
 
-                    - Sicherheitsanalyse des Python-Codes
+# 2. Analyse du code
+python run_bandit.py
 
-                    - Stabilitätsprüfung des Backends
+# 3. Tests des endpoints
+python endpoint_smoketests.py
+```
 
-▶ Vollständigen Security Check ausführen
+## 📊 Rapports générés
 
-Manuelles Ausführen der gesamten Sicherheits-Suite:
+| Fichier | Contenu |
+|---------|----------|
+| `dependency_report.json` | Vulnérabilités des dépendances Python |
+| `bandit_report.json` | Problèmes de sécurité dans le code |
 
--python dependency_check.py
--python run_bandit.py
--python endpoint_smoketests.py
+## 🔧 Intégration CI/CD
 
- Hinweise!!
+Ces scripts peuvent être intégrés dans GitLab CI/CD pour des vérifications automatiques :
 
-Dieses Toolkit ist bewusst einfach gehalten, um:
+```yaml
+security_check:
+  script:
+    - cd security
+    - python dependency_check.py
+    - python run_bandit.py
+    - python endpoint_smoketests.py
+  artifacts:
+    reports:
+      - security/*.json
+```
 
--schnell eingesetzt
--leicht verständlich
--gut erweiterbar  zu sein.
+## ⚠️ Notes importantes
 
-Es kann später problemlos in eine GitLab CI/CD Pipeline integriert werden, um automatische Sicherheitschecks zu ermöglichen.
+- Les scripts sont conçus pour être simples et facilement extensibles
+- Assurez-vous que le backend est démarré avant d'exécuter les smoke tests
+- Les rapports JSON peuvent être intégrés dans des outils de monitoring de sécurité
