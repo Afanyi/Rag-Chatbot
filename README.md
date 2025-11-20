@@ -262,6 +262,30 @@ For the current sample setup:
   * which rules apply
   * how to take a day off around celebrations, etc.
 
+- `remote_work_policy.md`  
+  → questions about:
+  - how many days per week you may work from home
+  - which roles are eligible for remote work
+  - required equipment and security rules
+
+- `travel_expense_policy.md`  
+  → questions about:
+  - which travel expenses are reimbursable
+  - daily allowances / per diem
+  - deadlines for submitting expense reports
+
+- `working_hours_policy.md`  
+  → questions about:
+  - core working hours
+  - flex-time rules
+  - overtime compensation or time-off-in-lieu
+
+- `performance_review_policy.md`  
+  → questions about:
+  - how often performance reviews happen
+  - who participates in the review
+  - how ratings affect salary or bonuses
+
 To extend the knowledge:
 
 1. Add new `.md` policy files under `backend/data/hr_policies/`.
