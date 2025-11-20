@@ -1,6 +1,4 @@
-Here’s an updated `README.md` you can paste over the current GitLab template:
-
-````markdown
+Here’s an updated `README.md` you can paste over the current GitLab template
 # Business Insight / HR Chatbot  
 _ws25_26_apip_do1_grp02_
 
