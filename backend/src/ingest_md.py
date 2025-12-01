@@ -3,7 +3,7 @@ os.environ["ANONYMIZED_TELEMETRY"] = "false"
 os.environ["CHROMA_DISABLE_TELEMETRY"] = "1"
 
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Tuple, Dict, Optional
 
 import chromadb
 from chromadb.config import Settings
@@ -27,9 +27,45 @@ else:
 embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
 
 
+# === Hilfsfunktionen für Markdown / Front Matter ===
+
+def parse_front_matter(text: str) -> Tuple[Dict[str, str], str]:
+    """
+    Liest optionales YAML-ähnliches Front Matter am Anfang der Datei:
+    ---
+    title: "XYZ"
+    description: "ABC"
+    ---
+    Gibt (metadata_dict, rest_text) zurück.
+    Wenn kein Front Matter vorhanden ist, metadata_dict = {}.
+    """
+    lines = text.splitlines()
+    if not lines or not lines[0].strip().startswith("---"):
+        return {}, text
+
+    meta: Dict[str, str] = {}
+    end_idx: Optional[int] = None
+
+    for i in range(1, len(lines)):
+        line = lines[i].strip()
+        if line.startswith("---"):
+            end_idx = i
+            break
+        if ":" in line:
+            key, value = line.split(":", 1)
+            meta[key.strip()] = value.strip().strip('"').strip("'")
+
+    if end_idx is None:
+        # kein gültiger Abschluss, Front Matter ignorieren
+        return {}, text
+
+    rest_text = "\n".join(lines[end_idx + 1 :])
+    return meta, rest_text
+
+
 def load_markdown_files(docs_path: Path) -> List[Tuple[str, str, dict]]:
     """
-    Lädt alle .md Dateien aus docs_path.
+    Lädt alle .md Dateien aus docs_path (rekursiv).
     Rückgabe: Liste von (doc_id, text, metadata).
     """
     documents: List[Tuple[str, str, dict]] = []
@@ -43,40 +79,59 @@ def load_markdown_files(docs_path: Path) -> List[Tuple[str, str, dict]]:
         if not text.strip():
             continue
 
-        doc_id = str(path.relative_to(docs_path))  # z.B. "urlaub.md"
-        metadata = {"source": str(path)}
-        documents.append((doc_id, text, metadata))
+        # Front Matter parsen
+        fm_meta, body = parse_front_matter(text)
+
+        doc_id = str(path.relative_to(docs_path))  # z.B. "urlaub.md" oder "hr/company_overview.md"
+        base_meta: Dict[str, str] = {
+            "source": str(path),
+            "doc_id": doc_id,
+        }
+        # Front-Matter-Felder ergänzen
+        base_meta.update(fm_meta)
+
+        documents.append((doc_id, body, base_meta))
 
     return documents
 
 
-def simple_markdown_split(text: str, max_chars: int = 800) -> list[str]:
+def simple_markdown_split(text: str, max_chars: int = 800) -> List[Tuple[str, str]]:
     """
     Sehr einfache Chunking-Logik:
     - Splittet grob über Überschriften / Leerzeilen
     - Packt Zeilen bis max_chars in einen Chunk
+    - Gibt Liste von (section_title, chunk_text) zurück.
+      section_title ist z.B. "Working Hours" oder leer, falls keine Überschrift.
     """
     lines = text.splitlines()
-    chunks: list[str] = []
-    buffer: list[str] = []
+    chunks: List[Tuple[str, str]] = []
+    buffer: List[str] = []
+    current_title: str = ""
 
     def flush_buffer():
         chunk_text = "\n".join(buffer).strip()
         if chunk_text:
-            chunks.append(chunk_text)
+            chunks.append((current_title, chunk_text))
 
     for line in lines:
+        stripped = line.strip()
+
         # Neue Sektion bei Überschrift
-        if line.startswith("#"):
+        if stripped.startswith("#"):
+            # bisherigen Buffer abschließen
             if buffer:
                 flush_buffer()
                 buffer.clear()
-            buffer.append(line)
+
+            # Überschrift als Titel extrahieren (ohne #)
+            title = stripped.lstrip("#").strip()
+            current_title = title
+            buffer.append(stripped)
             continue
 
-        # wenn das Hinzufügen der Zeile den Chunk zu groß machen würde → flush
         tentative = "\n".join(buffer + [line])
         if len(tentative) > max_chars and buffer:
+            # Chunk ist "voll" → flush und neu anfangen
             flush_buffer()
             buffer.clear()
 
@@ -91,6 +146,7 @@ def simple_markdown_split(text: str, max_chars: int = 800) -> list[str]:
 def get_chroma_collection():
     """
     Erstellt oder lädt eine persistente ChromaDB-Collection für HR-Policies.
+    Optionaler Reset: Wenn ENV-Var INGEST_RESET=1 gesetzt ist, wird die Collection geleert.
     """
     CHROMA_PATH.mkdir(parents=True, exist_ok=True)
 
@@ -98,6 +154,14 @@ def get_chroma_collection():
         path=str(CHROMA_PATH),
         settings=Settings(allow_reset=True),
     )
+
+    # Optional: komplette Collection resetten, z.B. bei Schema-/Datenänderungen
+    if os.getenv("INGEST_RESET") == "1":
+        print(f"INGEST_RESET=1 gesetzt → Collection '{Config.COLLECTION_NAME}' wird zurückgesetzt.")
+        try:
+            client.delete_collection(name=Config.COLLECTION_NAME)
+        except Exception as exc:
+            print("Hinweis: Konnte bestehende Collection nicht löschen (evtl. nicht vorhanden):", exc)
 
     collection = client.get_or_create_collection(
         name=Config.COLLECTION_NAME,
@@ -119,20 +183,32 @@ def ingest():
         print(f"No .md files found in {DOCS_PATH}")
         return
 
-    ids: list[str] = []
-    contents: list[str] = []
-    metadatas: list[dict] = []
+    ids: List[str] = []
+    contents: List[str] = []
+    metadatas: List[dict] = []
 
     print(f"Found {len(docs)} markdown document(s). Chunking and embedding...")
 
     counter = 0
     for doc_id, text, base_meta in docs:
-        chunks = simple_markdown_split(text)
-        for i, chunk in enumerate(chunks):
+        section_chunks = simple_markdown_split(text)
+        if not section_chunks:
+            # Fallback: gesamter Text als ein Chunk ohne Titel
+            section_chunks = [("", text)]
+
+        for i, (section_title, chunk) in enumerate(section_chunks):
             chunk_id = f"{doc_id}::chunk-{i}"
             ids.append(chunk_id)
             contents.append(chunk)
-            metadatas.append({**base_meta, "chunk_index": i})
+
+            meta = {
+                **base_meta,
+                "chunk_index": i,
+            }
+            if section_title:
+                meta["section_title"] = section_title
+
+            metadatas.append(meta)
             counter += 1
 
     print(f"Total chunks created: {counter}")

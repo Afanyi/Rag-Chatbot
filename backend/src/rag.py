@@ -70,45 +70,58 @@ class RAGEngine:
     def answer(self, question: str, top_k: int = 5) -> Dict[str, Any]:
         """
         Baut eine lesbare Antwort + Quellenangaben aus den Chunks.
-        (Statt LLM wird nur Text zusammengefasst / concateniert.)
+        (ohne externes LLM, komplett lokal; Antwort enthält kein '#')
         """
         contexts = self.retrieve(question, top_k=top_k)
 
         if not contexts:
+            answer_text = (
+                "Ich konnte in den HR-Dokumenten leider nichts Passendes finden. "
+                "Bitte formuliere deine Frage eventuell etwas anders."
+            )
+            # Sicherheit: garantiert kein '#' im Antworttext
+            answer_text = answer_text.replace("#", "")
             return {
-                "answer": (
-                    "Ich konnte in den HR-Dokumenten leider nichts Passendes finden. "
-                    "Bitte formuliere die Frage ggf. etwas anders."
-                ),
+                "answer": answer_text,
                 "sources": [],
             }
 
-        # Antworttext generieren: einfache Erklärung + Zitate
-        lines: List[str] = [
-            "Hier sind relevante Ausschnitte aus den HR-/Business-Dokumenten:\n"
-        ]
+        lines: List[str] = []
+        lines.append("Antwort aus den HR-Dokumenten (lokale RAG-Engine):")
+        lines.append("")
+        lines.append("Die folgenden Abschnitte enthalten Informationen zu deiner Frage:")
+        lines.append("")
 
         sources: List[Dict[str, Any]] = []
+
         for idx, ctx in enumerate(contexts, start=1):
             meta = ctx["metadata"] or {}
             source = meta.get("source", "unbekannte Quelle")
             chunk_idx = meta.get("chunk_index", "?")
 
-            lines.append(
-                f"[{idx}] Auszug (Chunk {chunk_idx}) aus {source}:\n{ctx['text']}\n"
-            )
-            lines.append("-" * 40)
+            raw_text = ctx.get("text", "") or ""
+            # Entfernt alle '#' aus dem Chunk-Text (z.B. aus Markdown-Überschriften)
+            cleaned_text = raw_text.replace("#", "").strip()
+
+            # Auch in der Quellenangabe keine '#'
+            clean_source = str(source).replace("#", "").strip()
+
+            lines.append(f"{idx}. Auszug aus {clean_source}, Abschnitt {chunk_idx}:")
+            lines.append(cleaned_text)
+            lines.append("")
 
             sources.append(
                 {
-                    "label": f"[{idx}]",
-                    "source": source,
+                    "label": str(idx),
+                    "source": clean_source,
                     "chunk_index": chunk_idx,
                     "distance": ctx["distance"],
                 }
             )
 
         answer_text = "\n".join(lines)
+        # Zusätzliche Sicherheit: falls irgendwo doch noch ein '#' vorkommen sollte
+        answer_text = answer_text.replace("#", "")
 
         return {
             "answer": answer_text,

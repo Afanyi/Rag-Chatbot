@@ -2,7 +2,7 @@ Here’s an updated `README.md` you can paste over the current GitLab template
 # Business Insight / HR Chatbot  
 _ws25_26_apip_do1_grp02_
 
-A small full-stack demo application from the **AI Practicum (WS25/26, h_da)**.  
+A small full-stack demo application from the **Python Praktikum (WS25/26, h_da)**.  
 Employees can ask natural-language questions about internal HR / Business policies and get answers based on uploaded Markdown documents.
 
 ---
@@ -320,7 +320,7 @@ If you see a Next.js hydration warning about timestamps, note that the app forma
 Messages like:
 
 ```text
-Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
+ Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
 ```
 
 are harmless. To disable telemetry, add:
@@ -339,7 +339,7 @@ at the top of `ingest_md.py` and `rag.py`.
 
 * **Team:** ws25_26_apip_do1_grp02
 * **Course:** Python – Praktikum (WS25/26), Hochschule Darmstadt
-* **Supervisor:** Prof. Dr. A. del Pino
+* **Supervisor:** Prof. Dr. Frank Bühler
 
 
 
