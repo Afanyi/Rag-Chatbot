@@ -85,23 +85,6 @@ class MonitoringMiddleware(BaseHTTPMiddleware):
             )
 
 
-def get_metrics() -> Dict[str, Any]:
-    """
-    Stellt Metriken als Python-Dict bereit.
-    """
-    total_req = _metrics["total_requests"] or 1  # division by zero vermeiden
-    avg_latency = _metrics["total_latency_ms"] / total_req
-
-    return {
-        "total_requests": _metrics["total_requests"],
-        "total_errors": _metrics["total_errors"],
-        "total_latency_ms": _metrics["total_latency_ms"],
-        "avg_latency_ms": avg_latency,
-        "per_path_requests": dict(_metrics["per_path_requests"]),
-        "per_path_errors": dict(_metrics["per_path_errors"]),
-    }
-
-
 def get_error_logs(limit: int = 50) -> List[str]:
     """
     Gibt die letzten 'limit' Zeilen aus dem Error-Log zurück.
@@ -113,61 +96,112 @@ def get_error_logs(limit: int = 50) -> List[str]:
     return lines[-limit:]
 
 
+def get_metrics() -> Dict[str, Any]:
+    """
+    Stellt Metriken als Python-Dict bereit.
+    Jetzt inkl. letzter Error-Logzeilen für das Live-Dashboard.
+    """
+    total_req = _metrics["total_requests"] or 1  # division by zero vermeiden
+    avg_latency = _metrics["total_latency_ms"] / total_req
+
+    return {
+        "total_requests": _metrics["total_requests"],
+        "total_errors": _metrics["total_errors"],
+        "total_latency_ms": _metrics["total_latency_ms"],
+        "avg_latency_ms": avg_latency,
+        "per_path_requests": dict(_metrics["per_path_requests"]),
+        "per_path_errors": dict(_metrics["per_path_errors"]),
+        "recent_errors": get_error_logs(limit=50),
+    }
+
+
 def render_dashboard_html() -> HTMLResponse:
     """
-    Erzeugt ein sehr einfaches HTML-Dashboard, ähnlich deiner Folie.
+    Erzeugt ein einfaches HTML-Dashboard, das sich alle 5 Sekunden
+    die aktuellen Daten vom /monitoring-Endpoint holt (live, nicht statisch).
     """
-    metrics = get_metrics()
-    error_lines = get_error_logs()
-
-    metrics_json = json.dumps(metrics, indent=4, ensure_ascii=False)
-    errors_json = json.dumps(error_lines, indent=2, ensure_ascii=False)
-
-    html = f"""
+    html = """
     <!DOCTYPE html>
     <html lang="de">
     <head>
         <meta charset="utf-8">
         <title>Monitoring Dashboard</title>
         <style>
-            body {{
+            body {
                 font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
                 margin: 2rem;
                 background-color: #f5f5f5;
-            }}
-            h1 {{
+            }
+            h1 {
                 margin-bottom: 0.5rem;
-            }}
-            h2 {{
+            }
+            h2 {
                 margin-top: 2rem;
-            }}
-            .card {{
+            }
+            .card {
                 background: white;
                 border-radius: 8px;
                 padding: 1rem;
                 margin-bottom: 1rem;
                 box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-            }}
-            pre {{
+            }
+            pre {
                 white-space: pre-wrap;
                 word-wrap: break-word;
-            }}
+            }
+            .subtitle {
+                color: #555;
+                margin-bottom: 1.5rem;
+            }
         </style>
     </head>
     <body>
         <h1>Monitoring Dashboard</h1>
+        <p class="subtitle">
+            Live-Daten (aktualisieren sich alle 5 Sekunden). Quelle: /monitoring
+        </p>
 
         <div class="card">
             <h2>System Metrics</h2>
-            <pre>{metrics_json}</pre>
+            <pre id="metrics">Lade Metriken...</pre>
         </div>
 
         <div class="card">
-            <h2>Error Logs</h2>
-            <pre>{errors_json}</pre>
+            <h2>Error Logs (letzte Einträge)</h2>
+            <pre id="errors">Lade Fehler...</pre>
         </div>
+
+        <script>
+            async function loadData() {
+                try {
+                    const res = await fetch('/monitoring', { cache: 'no-store' });
+                    const data = await res.json();
+
+                    const recentErrors = data.recent_errors || [];
+                    const { recent_errors, ...metrics } = data;
+
+                    const metricsEl = document.getElementById('metrics');
+                    const errorsEl = document.getElementById('errors');
+
+                    metricsEl.textContent = JSON.stringify(metrics, null, 2);
+
+                    if (recentErrors.length > 0) {
+                        errorsEl.textContent = recentErrors.join('\\n');
+                    } else {
+                        errorsEl.textContent = 'Keine Fehler protokolliert.';
+                    }
+                } catch (err) {
+                    const metricsEl = document.getElementById('metrics');
+                    const errorsEl = document.getElementById('errors');
+                    metricsEl.textContent = 'Fehler beim Laden der Metriken: ' + err;
+                    errorsEl.textContent = 'Fehler beim Laden der Error-Logs: ' + err;
+                }
+            }
+
+            loadData();
+            setInterval(loadData, 5000);
+        </script>
     </body>
     </html>
     """
-
     return HTMLResponse(content=html)
