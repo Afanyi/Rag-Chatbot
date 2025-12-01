@@ -1,93 +1,356 @@
-# ws25_26_apip_do1_grp02
+Here’s an updated `README.md` you can paste over the current GitLab template
+# Business Insight / HR Chatbot  
+_ws25_26_apip_do1_grp02_
 
+A small full-stack demo application from the **AI Practicum (WS25/26, h_da)**.  
+Employees can ask natural-language questions about internal HR / Business policies and get answers based on uploaded Markdown documents.
 
+---
 
-## Getting started
+## Contents
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- [Overview](#overview)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [How it Works](#how-it-works)
+- [Run with Docker](#run-with-docker)
+- [Local Development (without Docker)](#local-development-without-docker)
+- [Supported Questions / Data](#supported-questions--data)
+- [Troubleshooting](#troubleshooting)
+- [Authors / Course](#authors--course)
+- [License](#license)
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+---
 
-## Add your files
+## Overview
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+The project consists of:
 
+- a **Python FastAPI backend** implementing a Retrieval-Augmented Generation (RAG) style API:
+  - reads HR / Business policy documents in **Markdown**
+  - embeds them using **sentence-transformers**
+  - stores them in **ChromaDB** (local vector store)
+  - exposes a `/chat` endpoint answering questions based on those documents
+- a **Next.js frontend** that provides a simple chat interface.
+
+Both services are containerized and started via `docker-compose`.
+
+---
+
+## Tech Stack
+
+**Backend**
+
+- Python 3.11
+- FastAPI + Uvicorn
+- ChromaDB
+- sentence-transformers
+- Docker
+
+**Frontend**
+
+- Node.js / Next.js (React + TypeScript)
+- Minimal CSS chat UI
+
+---
+
+## Project Structure
+
+```text
+ws25_26_apip_do1_grp02/
+├── docker-compose.yml          # Orchestration for backend + frontend
+├── backend/
+│   ├── Dockerfile              # Backend image definition
+│   ├── data/
+│   │   ├── chroma/             # ChromaDB index (created/updated at runtime)
+│   │   └── hr_policies/        # Markdown documents for ingestion
+│   ├── logs/                   # Backend logs (requests + errors)
+│   └── src/
+│       ├── app.py              # FastAPI app (routes, CORS, wiring)
+│       ├── config.py           # Config (paths, model selection, etc.)
+│       ├── ingest_md.py        # Markdown → ChromaDB ingestion pipeline
+│       ├── monitoring.py       # Monitoring middleware + /monitoring endpoints
+│       ├── rag.py              # RAG engine (embedding + retrieval + answer)
+│       ├── main.py             # Optional entrypoint wrapper
+│       └── requirements.txt    # Backend Python dependencies
+└── frontend/
+    ├── Dockerfile              # Frontend image definition
+    ├── package.json            # Frontend dependencies & scripts
+    └── app/
+        ├── page.tsx            # Root page → renders ChatPage
+        ├── layout.tsx          # Global layout
+        ├── globals.css         # Global / chat styling
+        ├── components/
+        │   ├── ChatPage.tsx
+        │   ├── ChatWindow.tsx
+        │   ├── Composer.tsx
+        │   └── MessageBubble.tsx
+        ├── hooks/
+        │   └── useChatState.ts # Chat state + HTTP calls to backend
+        └── lib/
+            ├── types.ts        # Message data types
+            └── time.ts         # Timestamp formatting helper
+````
+
+---
+
+## How it Works
+
+### 1. Ingestion on Startup
+
+When the backend container starts, it runs `ingest_md.py`:
+
+1. Reads all `.md` files from `backend/data/hr_policies/`.
+2. Splits them into text chunks.
+3. Computes embeddings using `sentence-transformers`.
+4. Stores chunks + embeddings in a ChromaDB collection in `backend/data/chroma/`.
+
+If you add or modify Markdown files, just restart the backend container to re-ingest.
+
+### 2. Answering Questions
+
+The frontend sends requests to:
+
+```http
+POST /chat
+Content-Type: application/json
+
+{
+  "question": "How many vacation days do I have per year?"
+}
 ```
-cd existing_repo
-git remote add origin https://code.fbi.h-da.de/f.buehler/ws25_26_apip_do1_grp02.git
-git branch -M main
-git push -uf origin main
+
+The backend:
+
+1. Embeds the question.
+2. Queries ChromaDB for the most relevant chunks.
+3. Composes a textual answer (including citations / source snippets).
+4. Returns JSON:
+
+```json
+{
+  "answer": "Here are relevant excerpts from the HR/Business documents:\n[1] ...",
+  "sources": [
+    {
+      "label": "[1]",
+      "source": "/app/data/hr_policies/gitlab_vacation_policy.md",
+      "chunk_index": 0,
+      "distance": 0.12
+    }
+  ]
+}
 ```
 
-## Integrate with your tools
+The frontend displays:
 
-- [ ] [Set up project integrations](https://code.fbi.h-da.de/f.buehler/ws25_26_apip_do1_grp02/-/settings/integrations)
+* the user question (`role: 'user'`)
+* the bot answer (`role: 'bot'`) with a timestamp.
 
-## Collaborate with your team
+### 3. Monitoring
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+The backend includes a small monitoring module:
 
-## Test and Deploy
+* `GET /ping` – simple health check
+* `GET /monitoring` – JSON metrics (requests, errors, latencies)
+* `GET /monitoring/dashboard` – HTML dashboard view
 
-Use the built-in continuous integration in GitLab.
+---
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+## Run with Docker
 
-***
+### Prerequisites
 
-# Editing this README
+* Docker
+* Docker Compose (`docker compose` CLI)
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+### 1. Place your documents
 
-## Suggestions for a good README
+Put your HR / Business policy `.md` files into:
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```text
+backend/data/hr_policies/
+```
 
-## Name
-Choose a self-explaining name for your project.
+Example:
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+* `gitlab_vacation_policy.md`
+* `celebrations.md`
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+### 2. Build and start
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+From the project root:
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```bash
+docker compose down
+docker compose up --build
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+What happens:
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+* Backend container starts:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+  * runs `ingest_md.py` (one-time ingestion)
+  * starts FastAPI on port **8000**
+* Frontend container starts:
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+  * Next.js dev server on port **3000**
+  * `NEXT_PUBLIC_API_BASE_URL` is configured to call `http://localhost:8000`
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### 3. Open the app
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+* Frontend (chat UI):
+  [http://localhost:3000](http://localhost:3000)
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+* Backend API docs (Swagger UI):
+  [http://localhost:8000/docs](http://localhost:8000/docs)
+
+* Monitoring dashboard (optional):
+  [http://localhost:8000/monitoring/dashboard](http://localhost:8000/monitoring/dashboard)
+
+---
+
+## Local Development (without Docker)
+
+### Backend
+
+```bash
+cd backend/src
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+# Ingest documents first
+python ingest_md.py
+
+# Start API server
+uvicorn app:app --reload --host 0.0.0.0 --port 8000
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm install      # or pnpm / yarn
+
+# Tell the frontend where the backend is running
+export NEXT_PUBLIC_API_BASE_URL="http://localhost:8000"
+
+npm run dev
+```
+
+Then open [http://localhost:3000](http://localhost:3000) in the browser.
+
+---
+
+## Supported Questions / Data
+
+The chatbot can only answer questions about information present in the ingested Markdown files.
+
+For the current sample setup:
+
+* `gitlab_vacation_policy.md`
+  → questions about:
+
+  * number of vacation days
+  * carry-over rules
+  * vacation / remote-work policy details
+
+* `celebrations.md`
+  → questions about:
+
+  * birthday or team celebrations
+  * which rules apply
+  * how to take a day off around celebrations, etc.
+
+- `remote_work_policy.md`  
+  → questions about:
+  - how many days per week you may work from home
+  - which roles are eligible for remote work
+  - required equipment and security rules
+
+- `travel_expense_policy.md`  
+  → questions about:
+  - which travel expenses are reimbursable
+  - daily allowances / per diem
+  - deadlines for submitting expense reports
+
+- `working_hours_policy.md`  
+  → questions about:
+  - core working hours
+  - flex-time rules
+  - overtime compensation or time-off-in-lieu
+
+- `performance_review_policy.md`  
+  → questions about:
+  - how often performance reviews happen
+  - who participates in the review
+  - how ratings affect salary or bonuses
+
+To extend the knowledge:
+
+1. Add new `.md` policy files under `backend/data/hr_policies/`.
+2. Restart the backend container (`docker compose up --build backend`), which will re-ingest the documents.
+
+---
+
+## Troubleshooting
+
+### Frontend shows “Backend: not reachable”
+
+* Check backend health: open [http://localhost:8000/ping](http://localhost:8000/ping)
+  It should return: `{"status": "ok"}`.
+* Ensure `NEXT_PUBLIC_API_BASE_URL` in `docker-compose.yml` is set to:
+
+  ```yaml
+  NEXT_PUBLIC_API_BASE_URL: "http://localhost:8000"
+  ```
+* Rebuild frontend:
+
+  ```bash
+  docker compose build frontend
+  docker compose up
+  ```
+
+### Hydration errors (time formatting)
+
+If you see a Next.js hydration warning about timestamps, note that the app formats timestamps in UTC in `lib/time.ts` to keep server+client consistent. Do not switch back to `toLocaleTimeString` without handling timezone differences.
+
+### Chroma telemetry warnings
+
+Messages like:
+
+```text
+Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
+```
+
+are harmless. To disable telemetry, add:
+
+```python
+import os
+os.environ["ANONYMIZED_TELEMETRY"] = "false"
+os.environ["CHROMA_DISABLE_TELEMETRY"] = "1"
+```
+
+at the top of `ingest_md.py` and `rag.py`.
+
+---
+
+## Authors / Course
+
+* **Team:** ws25_26_apip_do1_grp02
+* **Course:** Python – Praktikum (WS25/26), Hochschule Darmstadt
+* **Supervisor:** Prof. Dr. A. del Pino
+
+
+
+---
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+This project is intended for educational purposes in the context of the AI Practicum at Hochschule Darmstadt.
+If you plan to open-source it or reuse it outside this context, add an explicit license here (e.g. MIT, Apache-2.0, or proprietary).
+
+```
+
+If you want, I can add a **short German section** at the top (Projektbeschreibung auf Deutsch) for your professor/teammates.
+```

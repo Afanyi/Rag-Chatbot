@@ -1,33 +1,41 @@
+version: "3.9"
+
 services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend
+    environment:
+      DATA_PATH: "data"
+      CHROMA_PATH: "data/chroma"
+      LOG_DIR: "/app/logs"
+      REQUEST_LOG_FILE: "/app/logs/requests.log"
+      ERROR_LOG_FILE: "/app/logs/errors.log"
+    volumes:
+      - ./backend/data/hr_policies:/app/data/hr_policies:ro
+      - ./backend/data/chroma:/app/data/chroma
+      - ./backend/logs:/app/logs
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
   frontend:
     build:
-      context: ./frontend         # folder that contains Dockerfile + package.json
-      # dockerfile: Dockerfile    # (optional) only if your file has a custom name
+      context: ./frontend
     container_name: frontend
     working_dir: /app
     environment:
       NODE_ENV: development
       HOSTNAME: 0.0.0.0
       NEXT_TELEMETRY_DISABLED: "1"
-      NEXT_DISABLE_TURBOPACK: "1"  # needed on Alpine
+      NEXT_DISABLE_TURBOPACK: "1"
+      # IMPORTANT: use localhost for browser calls
+      NEXT_PUBLIC_API_BASE_URL: "http://localhost:8000"
     ports:
       - "3000:3000"
     volumes:
-      - ./frontend:/app            # mount only the frontend sources
+      - ./frontend:/app
+    depends_on:
+      - backend
     restart: unless-stopped
-
-  # backend:
-  #   build:
-  #     context: ./backend
-  #   container_name: backend
-  #   ports:
-  #     - "8000:8000"
-  #   depends_on:
-  #     - frontend
-
-  # llm:
-  #   image: your-llm-image
-  #   container_name: llm
-  #   environment: {}
-  #   ports:
-  #     - "9000:9000"

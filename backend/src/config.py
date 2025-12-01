@@ -12,3 +12,8 @@ class Config:
 
     # Optional: OpenAI- oder API-Keys später hier speichern
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+
+    # Monitoring / Logging
+    LOG_DIR = os.getenv("LOG_DIR", "logs")
+    REQUEST_LOG_FILE = os.getenv("REQUEST_LOG_FILE", "logs/requests.log")
+    ERROR_LOG_FILE = os.getenv("ERROR_LOG_FILE", "logs/errors.log")
