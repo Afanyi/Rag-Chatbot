@@ -74,12 +74,12 @@ export function useChatState() {
 
       setMessages(prev => prev.concat(botMessage));
       setConnected(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMessage: Message = {
         id: `${id}-error`,
         role: 'bot',
         text: `Error while talking to the backend: ${
-          err?.message ?? String(err)
+          err instanceof Error ? err.message : String(err)
         }`,
         timestamp: Date.now(),
       };
