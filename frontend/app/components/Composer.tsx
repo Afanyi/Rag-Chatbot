@@ -25,7 +25,8 @@ export default function Composer({
           className="input"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Write a message..."
+          placeholder="Stelle eine Frage zu den HR-Richtlinien..."
+          disabled={disabled}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
@@ -34,7 +35,14 @@ export default function Composer({
           }}
         />
         <button className="send" onClick={send} disabled={disabled}>
-          Send
+          {disabled ? (
+            <>
+              <span className="spinner" style={{ marginRight: '6px' }}></span>
+              Sending...
+            </>
+          ) : (
+            'Send'
+          )}
         </button>
       </div>
     </div>
