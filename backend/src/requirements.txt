@@ -11,3 +11,4 @@ numpy
 pandas
 python-dotenv
 tiktoken
+requests>=2.31.0
