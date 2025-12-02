@@ -1,35 +1,34 @@
 ---
-title: "Company Overview"
-description: "Basic facts about the company, structure, locations and business model."
+title: "Unternehmensübersicht"
+description: "Grundlegende Fakten über das Unternehmen, Struktur, Standorte und Geschäftsmodell."
 ---
 
-# Company Overview
+# Unternehmensübersicht
 
-## Basic Profile
+## Grundprofil
 
-Our company, **Acme Solutions GmbH**, is a mid-sized B2B software provider
-focused on collaboration, DevOps and analytics tools.
+Unser Unternehmen, **Acme Solutions GmbH**, ist ein mittelständischer B2B-Softwareanbieter, der sich auf Collaboration-, DevOps- und Analytics-Tools konzentriert.
 
-- **Legal form:** Gesellschaft mit beschränkter Haftung (GmbH)
-- **Headquarters:** Frankfurt am Main, Germany
-- **Employees:** ~750 worldwide
-- **Founded:** 2012
-- **Main products:** Acme Cloud Suite, Acme Analytics, Acme DevOps
+- **Rechtsform:** Gesellschaft mit beschränkter Haftung (GmbH)
+- **Hauptsitz:** Frankfurt am Main, Deutschland
+- **Mitarbeiter:** ~750 weltweit
+- **Gegründet:** 2012
+- **Hauptprodukte:** Acme Cloud Suite, Acme Analytics, Acme DevOps
 
-## Business Units
+## Geschäftseinheiten
 
-The company is structured into several business units:
+Das Unternehmen ist in mehrere Geschäftseinheiten strukturiert:
 
 - **Engineering & Product**
-  - Software Engineering (Backend, Frontend, Mobile)
-  - Product Management
-  - Quality Assurance / Test Automation
+  - Softwareentwicklung (Backend, Frontend, Mobile)
+  - Produktmanagement
+  - Qualitätssicherung / Testautomatisierung
 - **Customer Organization**
   - Customer Success
   - Professional Services
   - Support
 - **Commercial**
-  - Sales
+  - Vertrieb
   - Marketing
   - Partner Management
 - **Corporate Functions**
@@ -38,25 +37,22 @@ The company is structured into several business units:
   - IT & Security
   - Workplace & Facilities
 
-Each employee is assigned to exactly one **home department** and has one
-**direct manager**.
+Jeder Mitarbeiter ist genau einer **Heimabteilung** zugeordnet und hat einen **direkten Vorgesetzten**.
 
-## Locations
+## Standorte
 
-We follow a **remote-friendly hybrid model** with several offices:
+Wir folgen einem **remote-freundlichen Hybridmodell** mit mehreren Büros:
 
 - **Frankfurt (HQ):** Product, Engineering, People & Culture, Finance
 - **Berlin:** Engineering, Design, Customer Success
-- **Munich:** Sales, Professional Services
-- **Remote (EU):** All roles possible with prior approval
+- **München:** Sales, Professional Services
+- **Remote (EU):** Alle Rollen möglich mit vorheriger Genehmigung
 
-Employees may work from any approved location as long as
-tax and legal requirements are fulfilled and HR has confirmed the setup.
+Mitarbeiter können von jedem genehmigten Standort aus arbeiten, solange steuerliche und rechtliche Anforderungen erfüllt sind und HR die Einrichtung bestätigt hat.
 
-## Governance and Decision Making
+## Governance und Entscheidungsfindung
 
-Strategic decisions are made by the **Executive Leadership Team (ELT)**,
-consisting of:
+Strategische Entscheidungen werden vom **Executive Leadership Team (ELT)** getroffen, bestehend aus:
 
 - CEO (Chief Executive Officer)
 - CTO (Chief Technology Officer)
@@ -64,9 +60,8 @@ consisting of:
 - CFO (Chief Financial Officer)
 - CCO (Chief Commercial Officer)
 
-Operational decisions are delegated to department heads and team leads.
-Employees are encouraged to raise concerns and suggestions through:
+Operative Entscheidungen werden an Abteilungsleiter und Teamleiter delegiert. Mitarbeiter werden ermutigt, Bedenken und Vorschläge zu äußern durch:
 
-- Regular 1:1s with their manager
-- Quarterly engagement surveys
-- The anonymous whistleblowing channel
+- Regelmäßige 1:1-Gespräche mit ihrem Vorgesetzten
+- Quartalsweise Engagement-Umfragen
+- Den anonymen Whistleblowing-Kanal
