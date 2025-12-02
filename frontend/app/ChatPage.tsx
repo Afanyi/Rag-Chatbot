@@ -25,10 +25,18 @@ export default function ChatPage() {
     <main className="container">
       <section className="card">
         <div className="header">
-          <h1>Chat</h1>
-          <small>Backend: {connected ? 'reachable' : 'not reachable'}</small>
+          <div className="header-content">
+            <h1>HR-Chat</h1>
+            <p className="header-subtitle">Fragen zu Unternehmensrichtlinien</p>
+          </div>
+          {!connected && (
+            <div className="connection-status offline">
+              <span className="status-dot"></span>
+              Verbindung zum Server...
+            </div>
+          )}
         </div>
-        <ChatWindow messages={messages} />
+        <ChatWindow messages={messages} pending={pending} />
         <Composer onSend={handleSend} disabled={pending} />
       </section>
     </main>
