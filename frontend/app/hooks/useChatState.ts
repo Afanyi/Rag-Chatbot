@@ -62,23 +62,24 @@ export function useChatState() {
         throw new Error(`Backend responded with status ${res.status}`);
       }
 
-      const data: { answer: string; sources?: unknown[] } = await res.json();
+      const data: { answer: string; sources?: Array<{ label: string; source: string; chunk_index: number | string; distance?: number }> } = await res.json();
 
       const botMessage: Message = {
         id: `${id}-answer`,
         role: 'bot',
         text: data.answer,
         timestamp: Date.now(),
+        sources: data.sources || [],
       };
 
       setMessages(prev => prev.concat(botMessage));
       setConnected(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMessage: Message = {
         id: `${id}-error`,
         role: 'bot',
         text: `Error while talking to the backend: ${
-          err?.message ?? String(err)
+          err instanceof Error ? err.message : String(err)
         }`,
         timestamp: Date.now(),
       };

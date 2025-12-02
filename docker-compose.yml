@@ -1,6 +1,17 @@
 version: "3.9"
 
 services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+    # Note: Après le premier démarrage, exécutez:
+    # docker exec -it ollama ollama pull llama3.2:3b
+
   backend:
     build:
       context: ./backend
@@ -12,12 +23,18 @@ services:
       LOG_DIR: "/app/logs"
       REQUEST_LOG_FILE: "/app/logs/requests.log"
       ERROR_LOG_FILE: "/app/logs/errors.log"
+      # Configuration Ollama
+      OLLAMA_BASE_URL: "http://ollama:11434"
+      OLLAMA_MODEL: "llama3.2:3b"
+      OLLAMA_ENABLED: "true"
     volumes:
       - ./backend/data/hr_policies:/app/data/hr_policies:ro
       - ./backend/data/chroma:/app/data/chroma
       - ./backend/logs:/app/logs
     ports:
       - "8000:8000"
+    depends_on:
+      - ollama
     restart: unless-stopped
 
   frontend:
@@ -39,3 +56,6 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+
+volumes:
+  ollama_data:
