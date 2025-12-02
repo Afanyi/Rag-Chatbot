@@ -11,7 +11,7 @@ export default function MessageBubble({ message }: { message: Message }) {
     <div className={`row ${mine ? 'right' : 'left'}`}>
       <div className={`bubble ${mine ? 'mine' : 'theirs'}`}>
         <div className="text">{message.text}</div>
-        {hasSources && (
+        {hasSources && message.sources && (
           <div className="sources">
             <div className="sources-label">📄 Quellen:</div>
             <div className="sources-list">
