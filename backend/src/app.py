@@ -43,6 +43,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     sources: List[Dict]
+    ask_feedback: bool = False  # Flag pour demander le feedback après les sources
 
 
 @dataclass
@@ -301,15 +302,11 @@ def chat(req: ChatRequest):
     conversation_state.last_used_all_policies = policy_doc_ids is None
     conversation_state.mode = "confirm_answer"
 
-    # Bestätigungsfrage anhängen
-    msg = (
-        f"{result['answer']}\n\n"
-        "War diese Antwort hilfreich und beantwortet sie deine Frage? (yes/1 oder no/0)"
-    )
-
+    # Antwort ohne Feedback-Frage (la question sera affichée après les sources dans le frontend)
     return ChatResponse(
-        answer=strip_hashes(msg),
+        answer=strip_hashes(result["answer"]),
         sources=result.get("sources", []),
+        ask_feedback=True,  # Le frontend affichera la question après les sources
     )
 
 
