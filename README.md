@@ -108,7 +108,7 @@ ws25_26_apip_do1_grp02/
 Dieses Projekt enthält ein eigenständiges Security-Testing-Modul im Ordner `/security/`.  
 Das Modul ist vollständig unabhängig vom Haupt-RAG-System und dient der Sicherheitsprüfung sowie der Codequalität.
 
-### ✨ Funktionen
+### Funktionen
 
 - **Dependency Vulnerability Scan (pip-audit)**  
   Prüft Python-Abhängigkeiten auf bekannte Sicherheitslücken und erzeugt einen detaillierten JSON-Report.
@@ -119,7 +119,7 @@ Das Modul ist vollständig unabhängig vom Haupt-RAG-System und dient der Sicher
 - **Endpoint Smoke Tests**  
   Testet grundlegende API-Endpunkte (`/ping`, `/message`) auf Erreichbarkeit, Timeout-Verhalten und korrekte Fehlerbehandlung.
 
-### 📁 Ordnerstruktur
+### Ordnerstruktur
 
 ```text
 security/
