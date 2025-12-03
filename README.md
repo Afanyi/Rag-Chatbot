@@ -103,6 +103,54 @@ ws25_26_apip_do1_grp02/
 
 ---
 
+## Security-Testing Toolkit
+
+Dieses Projekt enthält ein eigenständiges Security-Testing-Modul im Ordner `/security/`.  
+Das Modul ist vollständig unabhängig vom Haupt-RAG-System und dient der Sicherheitsprüfung sowie der Codequalität.
+
+### ✨ Funktionen
+
+- **Dependency Vulnerability Scan (pip-audit)**  
+  Prüft Python-Abhängigkeiten auf bekannte Sicherheitslücken und erzeugt einen detaillierten JSON-Report.
+
+- **Static Code Security Analysis (bandit)**  
+  Statische Analyse des Python-Codes – Erkennung unsicherer Funktionen, potenzieller Injection-Vektoren, fehlender Validierung usw.
+
+- **Endpoint Smoke Tests**  
+  Testet grundlegende API-Endpunkte (`/ping`, `/message`) auf Erreichbarkeit, Timeout-Verhalten und korrekte Fehlerbehandlung.
+
+### 📁 Ordnerstruktur
+
+```text
+security/
+├── dependency_check.py       # pip-audit wrapper + JSON report
+├── run_bandit.py             # Bandit static analysis + JSON report
+├── endpoint_smoketests.py    # HTTP smoke tests for backend endpoints
+└── README.md                 # Documentation of the security toolkit
+```
+
+###  Ausführung
+
+```bash
+cd security
+python dependency_check.py
+python run_bandit.py
+python endpoint_smoketests.py
+```
+
+### Reports
+
+- `dependency_report.json`  
+- `bandit_report.json`
+
+### Ziel
+
+Das Security-Modul ist ein **unabhängiges Erweiterungsmodul**, wie im Praktikum gefordert.  
+Es verbessert die Softwarequalität und kann optional in CI-Pipelines integriert werden.
+
+---
+
+
 ## How it Works
 
 ### 1. Ingestion on Startup
