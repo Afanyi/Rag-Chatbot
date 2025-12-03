@@ -12,5 +12,6 @@ export interface Message {
   role: Role;
   text: string;
   timestamp: number;
-  sources?: Source[]; // Sources pour les messages du bot
+  sources?: Source[];
+  ask_feedback?: boolean;  // Flag pour afficher la question de feedback après les sources
 }

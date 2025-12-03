@@ -1,15 +1,13 @@
-You can copy-paste this over your current `README.md`:
-
-````markdown
 # Business Insight / HR Chatbot  
 _ws25_26_apip_do1_grp02_
 
-> **Kurzbeschreibung (DE)**  
-> Diese Demo-Anwendung aus dem Python-Praktikum (WS25/26, h_da) erlaubt es Mitarbeitenden, in Alltagssprache Fragen zu internen HR-/Business-Richtlinien zu stellen.  
-> Die Antworten basieren ausschließlich auf lokal gespeicherten Markdown-Dokumenten (keine Cloud-API, kein OpenAI-Key nötig).
+> **Short Description**
+
+> This demo application from the Python practical course (Winter Semester 2025/26) allows employees to ask questions about internal HR/business policies in everyday language.
+> The answers are based on locally stored Markdown documents and are generated with **Ollama (LLM locally and free)** for natural, structured responses.
 
 A small full-stack demo application from the **Python Praktikum (WS25/26, h_da)**.  
-Employees can ask natural-language questions about internal HR / Business policies and get answers based on uploaded Markdown documents.
+Employees can ask natural-language questions about internal HR / Business policies and get answers based on uploaded Markdown documents. The system uses **Ollama** (local, free LLM) for improved answer quality.
 
 ---
 
@@ -19,6 +17,8 @@ Employees can ask natural-language questions about internal HR / Business polici
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [How it Works](#how-it-works)
+- [Ollama Integration](#ollama-integration)
+- [UI Features](#ui-features)
 - [Interactive Policy Selection](#interactive-policy-selection)
 - [Run with Docker](#run-with-docker)
 - [Local Development (without Docker)](#local-development-without-docker)
@@ -37,12 +37,20 @@ The project consists of:
   - reads HR / Business policy documents in **Markdown**
   - embeds them using **sentence-transformers**
   - stores them in **ChromaDB** (local vector store)
+  - uses **Ollama** (local LLM) for natural, structured answer generation
   - exposes a `/chat` endpoint answering questions based on those documents
   - supports an **interactive policy selection flow** (see below)
-- a **Next.js frontend** that provides a simple chat interface.
+- a **Next.js frontend** that provides a professional chat interface with:
+  - **Dark Mode** toggle for comfortable viewing
+  - **Fullscreen layout** for optimal space usage
+  - **Source badges** showing document references
+  - **Quick feedback buttons** (👍/👎) for answer quality
+  - **Loading indicators** and typing animations
+  - **Auto-focus** on input field for seamless typing
+  - Clean, user-friendly design
 
 Both services are containerized and started via `docker-compose`.  
-The system works **fully locally**, no OpenAI API key or external LLM is required.
+The system works **fully locally**, no OpenAI API key or external LLM service required. Ollama runs locally and is completely free.
 
 ---
 
@@ -54,12 +62,17 @@ The system works **fully locally**, no OpenAI API key or external LLM is require
 - FastAPI + Uvicorn
 - ChromaDB
 - sentence-transformers
+- **Ollama** (local LLM, free)
 - Docker
 
 **Frontend**
 
 - Node.js / Next.js (React + TypeScript)
-- Minimal CSS chat UI
+- Professional CSS chat UI with animations
+- Dark Mode support with system preference detection
+- Source badges and loading indicators
+- Quick feedback reactions (👍/👎)
+- Auto-focus input for better UX
 
 ---
 
@@ -67,7 +80,7 @@ The system works **fully locally**, no OpenAI API key or external LLM is require
 
 ```text
 ws25_26_apip_do1_grp02/
-├── docker-compose.yml          # Orchestration for backend + frontend
+├── docker-compose.yml          # Orchestration for backend + frontend + ollama
 ├── backend/
 │   ├── Dockerfile              # Backend image definition
 │   ├── data/
@@ -76,28 +89,28 @@ ws25_26_apip_do1_grp02/
 │   ├── logs/                   # Backend logs (requests + errors)
 │   └── src/
 │       ├── app.py              # FastAPI app (routes, CORS, chat logic)
-│       ├── config.py           # Config (paths, model selection, etc.)
+│       ├── config.py           # Config (paths, model selection, Ollama settings)
 │       ├── ingest_md.py        # Markdown → ChromaDB ingestion pipeline
 │       ├── monitoring.py       # Monitoring middleware + /monitoring endpoints
-│       ├── rag.py              # RAG engine (embedding + retrieval + answer)
+│       ├── rag.py              # RAG engine (embedding + retrieval + Ollama integration)
 │       ├── main.py             # Optional entrypoint wrapper
-│       └── requirements.txt    # Backend Python dependencies
+│       └── requirements.txt    # Backend Python dependencies (includes requests)
 └── frontend/
     ├── Dockerfile              # Frontend image definition
     ├── package.json            # Frontend dependencies & scripts
     └── app/
         ├── page.tsx            # Root page → renders ChatPage
         ├── layout.tsx          # Global layout
-        ├── globals.css         # Global / chat styling
+        ├── globas.css          # Global / chat styling with animations
         ├── components/
-        │   ├── ChatPage.tsx
-        │   ├── ChatWindow.tsx
-        │   ├── Composer.tsx
-        │   └── MessageBubble.tsx
+        │   ├── ChatPage.tsx     # Main chat page with header
+        │   ├── ChatWindow.tsx  # Chat window with typing indicator
+        │   ├── Composer.tsx    # Input with spinner
+        │   └── MessageBubble.tsx # Messages with source badges
         ├── hooks/
         │   └── useChatState.ts # Chat state + HTTP calls to backend
         └── lib/
-            ├── types.ts        # Message data types
+            ├── types.ts        # Message and Source data types
             └── time.ts         # Timestamp formatting helper
 ````
 
@@ -184,17 +197,18 @@ The backend:
 
 1. Embeds the question with the same sentence-transformer model used for ingestion.
 2. Queries ChromaDB for the most relevant chunks (optionally restricted to selected policies).
-3. Composes a textual answer out of these chunks (no external LLM, fully local).
-4. Returns JSON:
+3. **Uses Ollama LLM** to generate a natural, structured answer from the retrieved chunks (if Ollama is enabled).
+4. Falls back to intelligent formatting if Ollama is unavailable.
+5. Returns JSON:
 
 ```json
 {
-  "answer": "Antwort aus den vorhandenen Richtlinien:\n\n1. Auszug aus /app/data/hr_policies/gitlab_vacation_policy.md, Abschnitt 0:\n...",
+  "answer": "Mitarbeiter haben Anspruch auf 30 Urlaubstage pro Jahr.\n\nNicht genutzte Urlaubstage können bis zum 31. März des folgenden Jahres übertragen werden.",
   "sources": [
     {
       "label": "1",
-      "source": "/app/data/hr_policies/gitlab_vacation_policy.md",
-      "chunk_index": 0,
+      "source": "gitlab_vacation_policy",
+      "chunk_index": 1,
       "distance": 0.12
     }
   ]
@@ -204,7 +218,9 @@ The backend:
 The frontend displays:
 
 * the user question (`role: 'user'`)
-* the bot answer (`role: 'bot'`) with a timestamp.
+* the bot answer (`role: 'bot'`) with a timestamp
+* **source badges** showing which documents were used
+* **loading indicators** during processing
 
 After each answer, the backend appends a short follow-up question asking whether the answer was helpful.
 
@@ -222,6 +238,127 @@ The backend includes a small monitoring module:
   * renders a small HTML page
   * fetches `/monitoring` every 5 seconds via JavaScript
   * updates metrics and error logs live in the browser (no manual reload needed)
+
+---
+
+## Ollama Integration
+
+The system uses **Ollama** (a local, free LLM) to generate natural, structured answers instead of simple text concatenation.
+
+### Setup
+
+Ollama is automatically started via Docker Compose. After the first startup, download a model:
+
+```bash
+# Download a model (one-time setup)
+docker exec -it ollama ollama pull llama3.2:3b
+
+# Or for better quality (requires more RAM)
+docker exec -it ollama ollama pull mistral:7b
+```
+
+### Configuration
+
+Ollama settings can be configured in `docker-compose.yml`:
+
+```yaml
+OLLAMA_BASE_URL: "http://ollama:11434"
+OLLAMA_MODEL: "llama3.2:3b"
+OLLAMA_ENABLED: "true"
+```
+
+### Disable Ollama
+
+To use the simple concatenation method instead:
+
+```yaml
+OLLAMA_ENABLED: "false"
+```
+
+### How it Works
+
+1. **Retrieval**: ChromaDB finds relevant document chunks
+2. **Generation**: Ollama generates a natural answer from the chunks
+3. **Fallback**: If Ollama is unavailable, intelligent formatting is used
+4. **Post-processing**: Answer is cleaned and structured
+
+---
+
+## UI Features
+
+### 🌙 Dark Mode
+
+The chat interface supports **Dark Mode** for comfortable viewing in low-light conditions:
+
+- **Toggle button** in the header (🌙/☀️)
+- **Automatic detection** of system preference
+- **Persistent setting** saved in localStorage
+- **Smooth transitions** between light and dark themes
+- **Full theme support** for all UI elements (messages, inputs, badges, etc.)
+
+To toggle: Click the moon/sun icon in the top-right corner of the header.
+
+### 📱 Fullscreen Layout
+
+The chatbot uses the **full screen space** for optimal user experience:
+
+- **100vh/100vw** layout (no wasted space)
+- **No padding/margins** around the chat interface
+- **Responsive design** that adapts to screen size
+- **Professional appearance** suitable for production use
+
+### Source Badges
+
+Each bot response displays **source badges** showing which documents were used:
+
+- Clean file names (no paths, no `.md` extension)
+- Hover effects for better interactivity
+- Visual indication of information sources
+- Positioned below the answer text
+
+### Loading Indicators
+
+- **Typing indicator**: "Bot schreibt..." animation during processing
+- **Spinner**: Animated spinner in the Send button
+- **Input disabled**: Prevents multiple simultaneous requests
+- **Smooth animations** for better visual feedback
+
+### Quick Feedback (👍/👎)
+
+After each bot response, users can quickly provide feedback:
+
+- **👍 Ja** button: Indicates the answer was helpful
+- **👎 Nein** button: Indicates the answer was not helpful
+- **No typing required**: Just click the button instead of typing "yes/no"
+- **Positioned after sources**: Feedback section appears below source badges
+- **Color-coded buttons**: Green for positive, red for negative feedback
+
+This feedback helps improve the system and is used by the backend to refine responses.
+
+### Auto-Focus Input
+
+The message input field is **automatically focused** for seamless typing:
+
+- **Focus on page load**: Input is ready immediately
+- **Focus after sending**: Automatically refocuses after sending a message
+- **Focus after response**: Refocuses when a bot response is received
+- **No clicking needed**: Start typing immediately without clicking the input
+
+### Professional Header
+
+- **Title**: "HR-Chat" instead of generic "Chat"
+- **Subtitle**: "Fragen zu Unternehmensrichtlinien"
+- **Connection status**: Only shown when offline
+- **Dark Mode toggle**: Easy access to theme switching
+- **Modern design**: Clean, professional appearance
+
+### Clean Answer Format
+
+- No verbose "Auszug aus..." prefixes
+- No section numbering in the main text
+- Natural, readable text generated by Ollama
+- Structured with bullet points when relevant
+- Feedback question appears **after sources**, not in the main text
 
 ---
 
@@ -347,26 +484,44 @@ docker compose up --build
 
 What happens:
 
-* Backend container starts:
+* **Ollama container starts:**
+  * Ollama service on port **11434**
+  * Download a model: `docker exec -it ollama ollama pull llama3.2:3b`
+
+* **Backend container starts:**
 
   * sets telemetry environment variables to off
   * runs `ingest_md.py` (one-time ingestion)
   * starts FastAPI on port **8000**
+  * connects to Ollama for answer generation
 
-* Frontend container starts:
+* **Frontend container starts:**
 
   * Next.js dev server on port **3000**
   * `NEXT_PUBLIC_API_BASE_URL` is configured to call `http://localhost:8000`
 
-### 3. Open the app
+### 3. Download Ollama Model (First Time Only)
 
-* Frontend (chat UI):
+After starting the containers, download an Ollama model:
+
+```bash
+docker exec -it ollama ollama pull llama3.2:3b
+```
+
+This is a one-time setup. The model will be cached for future use.
+
+### 4. Open the app
+
+* **Frontend (chat UI):**
   [http://localhost:3000](http://localhost:3000)
+  - Professional "HR-Chat" interface
+  - Source badges and loading indicators
+  - Clean, user-friendly design
 
-* Backend API docs (Swagger UI):
+* **Backend API docs (Swagger UI):**
   [http://localhost:8000/docs](http://localhost:8000/docs)
 
-* Monitoring dashboard (live metrics):
+* **Monitoring dashboard (live metrics):**
   [http://localhost:8000/monitoring/dashboard](http://localhost:8000/monitoring/dashboard)
 
 ---
@@ -510,6 +665,39 @@ os.environ["CHROMA_DISABLE_TELEMETRY"] = "1"
 ```
 
 at the top of `ingest_md.py` and `rag.py`.
+
+### Ollama not responding
+
+If answers are not using Ollama (fallback to simple formatting):
+
+* Check Ollama is running: `docker ps | grep ollama`
+* Check model is downloaded: `docker exec -it ollama ollama list`
+* Download model: `docker exec -it ollama ollama pull llama3.2:3b`
+* Check logs: `docker logs backend | grep -i ollama`
+
+### TypeScript build errors
+
+If you see TypeScript errors during build:
+
+* Ensure all null checks are in place (e.g., `message.sources &&`)
+* Check that all types are properly defined in `frontend/lib/types.ts`
+* Run `npm run build` locally to catch errors early
+
+### Dark Mode not persisting
+
+If Dark Mode preference is not saved:
+
+* Check browser localStorage is enabled
+* Clear browser cache and try again
+* The preference is saved with key `darkMode` in localStorage
+
+### Feedback buttons not appearing
+
+If the 👍/👎 buttons don't appear after bot responses:
+
+* Ensure the backend is returning `ask_feedback: true` in the response
+* Check browser console for any JavaScript errors
+* Verify that `onReaction` prop is passed to `ChatWindow` component
 
 ---
 

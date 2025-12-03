@@ -16,7 +16,7 @@ export function useChatState() {
       id: uid(),
       role: 'bot',
       text:
-        'Hi! I am your Business Insight / HR chatbot. Ask me something about the policies.',
+        'Hallo! Ich bin dein HR-Chatbot. Stelle mir eine Frage zu den Unternehmensrichtlinien.',
       timestamp: Date.now(),
     },
   ]);
@@ -62,7 +62,11 @@ export function useChatState() {
         throw new Error(`Backend responded with status ${res.status}`);
       }
 
-      const data: { answer: string; sources?: Array<{ label: string; source: string; chunk_index: number | string; distance?: number }> } = await res.json();
+      const data: { 
+        answer: string; 
+        sources?: Array<{ label: string; source: string; chunk_index: number | string; distance?: number }>;
+        ask_feedback?: boolean;
+      } = await res.json();
 
       const botMessage: Message = {
         id: `${id}-answer`,
@@ -70,6 +74,7 @@ export function useChatState() {
         text: data.answer,
         timestamp: Date.now(),
         sources: data.sources || [],
+        ask_feedback: data.ask_feedback || false,
       };
 
       setMessages(prev => prev.concat(botMessage));
