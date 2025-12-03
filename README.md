@@ -1,9 +1,10 @@
 # Business Insight / HR Chatbot  
 _ws25_26_apip_do1_grp02_
 
-> **Kurzbeschreibung (DE)**  
-> Diese Demo-Anwendung aus dem Python-Praktikum (WS25/26, h_da) erlaubt es Mitarbeitenden, in Alltagssprache Fragen zu internen HR-/Business-Richtlinien zu stellen.  
-> Die Antworten basieren auf lokal gespeicherten Markdown-Dokumenten und werden mit **Ollama (LLM lokal und kostenlos)** für natürliche, strukturierte Antworten generiert.
+> **Short Description**
+
+> This demo application from the Python practical course (Winter Semester 2025/26) allows employees to ask questions about internal HR/business policies in everyday language.
+> The answers are based on locally stored Markdown documents and are generated with **Ollama (LLM locally and free)** for natural, structured responses.
 
 A small full-stack demo application from the **Python Praktikum (WS25/26, h_da)**.  
 Employees can ask natural-language questions about internal HR / Business policies and get answers based on uploaded Markdown documents. The system uses **Ollama** (local, free LLM) for improved answer quality.
@@ -258,7 +259,7 @@ The chatbot uses the **full screen space** for optimal user experience:
 - **Responsive design** that adapts to screen size
 - **Professional appearance** suitable for production use
 
-### 📄 Source Badges
+### Source Badges
 
 Each bot response displays **source badges** showing which documents were used:
 
@@ -267,14 +268,14 @@ Each bot response displays **source badges** showing which documents were used:
 - Visual indication of information sources
 - Positioned below the answer text
 
-### ⚡ Loading Indicators
+### Loading Indicators
 
 - **Typing indicator**: "Bot schreibt..." animation during processing
 - **Spinner**: Animated spinner in the Send button
 - **Input disabled**: Prevents multiple simultaneous requests
 - **Smooth animations** for better visual feedback
 
-### 🎯 Quick Feedback (👍/👎)
+### Quick Feedback (👍/👎)
 
 After each bot response, users can quickly provide feedback:
 
@@ -286,7 +287,7 @@ After each bot response, users can quickly provide feedback:
 
 This feedback helps improve the system and is used by the backend to refine responses.
 
-### ⌨️ Auto-Focus Input
+### Auto-Focus Input
 
 The message input field is **automatically focused** for seamless typing:
 
@@ -295,7 +296,7 @@ The message input field is **automatically focused** for seamless typing:
 - **Focus after response**: Refocuses when a bot response is received
 - **No clicking needed**: Start typing immediately without clicking the input
 
-### 🎨 Professional Header
+### Professional Header
 
 - **Title**: "HR-Chat" instead of generic "Chat"
 - **Subtitle**: "Fragen zu Unternehmensrichtlinien"
@@ -303,7 +304,7 @@ The message input field is **automatically focused** for seamless typing:
 - **Dark Mode toggle**: Easy access to theme switching
 - **Modern design**: Clean, professional appearance
 
-### ✨ Clean Answer Format
+### Clean Answer Format
 
 - No verbose "Auszug aus..." prefixes
 - No section numbering in the main text
