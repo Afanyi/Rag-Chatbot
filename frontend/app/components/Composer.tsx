@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
 export default function Composer({
   onSend,
@@ -10,6 +10,27 @@ export default function Composer({
   disabled?: boolean;
 }) {
   const [text, setText] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-focus on mount
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (textareaRef.current && !disabled) {
+        textareaRef.current.focus();
+      }
+    }, 100);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Re-focus when disabled state changes (after message is sent/received)
+  useEffect(() => {
+    if (!disabled && textareaRef.current) {
+      const timer = setTimeout(() => {
+        textareaRef.current?.focus();
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [disabled]);
 
   const send = () => {
     const t = text.trim();
@@ -22,6 +43,7 @@ export default function Composer({
     <div className="composer-wrap">
       <div className="composer">
         <textarea
+          ref={textareaRef}
           className="input"
           value={text}
           onChange={(e) => setText(e.target.value)}
