@@ -448,6 +448,88 @@ This resets the conversation state (selected policies, last question/answer, mod
 The bot confirms that a new conversation has started and asks for a new question or suggests using `policy list` again.
 
 ---
+## Chatbot Analytics & Visualization Extension 
+
+Tech Stack: Python, Pandas, Matplotlib, Seaborn
+
+###  Projekt-Überblick
+Dieses Modul ist die Analytics-Engine des Chatbots. Es ist verantwortlich für die Analyse von Unternehmensdaten (Sales & HR)
+ und die Generierung von visuellen Reports (Diagrammen) in Echtzeit.
+
+
+###  Architektur & Design-Entscheidungen
+
+- Die gesamte Logik ist in der Klasse ChatbotAnalytics gekapselt. Das Hauptsystem ruft lediglich Methoden wie get_sales_chart() auf.
+
+- Unabhängigkeit (Mocking): Das System nutzt einen Dummy Data Layer. 
+
+- In-Memory Processing: Diagramme werden nicht als Dateien auf dem Server gespeichert (was I/O-Last und Müll verursacht), sondern direkt als Base64-Stream an das Frontend gesendet.
+
+#### Warum Base64-Stream
+
+Ein technisches Highlight dieses Moduls ist der Verzicht auf physische Datei-Operationen (File System I/O).
+
+* **Problem bei herkömmlichen Ansätzen:** Normalerweise werden generierte Diagramme temporär auf der Festplatte gespeichert (`temp.png`), was zu I/O-Latenzen führt und "Dateileichen" hinterlässt, die regelmäßig bereinigt werden müssen (Garbage Collection).
+* **Unsere Lösung (In-Memory Stream):** 
+    1.  Matplotlib schreibt das Diagramm in einen virtuellen Byte-Buffer im RAM (`io.BytesIO`).
+    2.  Dieser Buffer wird direkt in einen **Base64-String** encodiert.
+    3.  Der String wird als Payload an das Frontend gesendet.
+* **Vorteil:**
+    * **Stateless:** Perfekt für Cloud-Hosting (Docker/Kubernetes), da kein persistenter Speicher (Volumes) benötigt wird.
+    * **Schnelligkeit:** RAM-Zugriffe sind signifikant schneller als Festplatten-Schreibvorgänge.
+    * **Frontend-Kompatibilität:** Der Base64-String kann nativ in HTML (`<img src="data:image/png;base64,...">`) oder Markdown gerendert werden.
+          
+
+###  Projektstruktur
+
+chatbot_analytics
+
+* analytics_engine.py   # CORE: Die Logik-Klasse und Chart-Generierung
+* run.py           # DEMO: Simulations-Skript 
+* requirements.txt      # DEPS: Abhängigkeiten
+* data/                 # AUTO: Wird automatisch generiert (CSV Files)
+
+
+### Installation & Ausführung
+
+1. Umgebung vorbereiten
+Installieren der exakten Abhängigkeiten für Reproduzierbarkeit:
+
+pip install -r requirements.txt
+(Inhalt der requirements.txt: pandas, matplotlib, seaborn, numpy)
+
+2. "run.py" starten
+die Agenten-Aufrufe werden simuliert und einen HTML-Report generiert:
+
+python run_demo.py
+
+
+### Was passiert im Hintergrund?
+
+* Die Engine initialisiert sich und prüft die Datenintegrität.
+
+* Falls Dateien fehlen, wird er samt CSV-Dateien (mock_sales.csv, mock_hr_issues.csv) erstellt.
+
+* Die Graphen werden berechnet und gerendert.
+
+* Eine "result.html" wird erstellt und automatisch im Browser geöffnet mit Graphen von Sales und HR.
+
+
+## Erweiterungen & Geplante Features
+
+
+### 1. Conversational Analytics (Chat-Integration)
+Die Analytics-Engine wird direkt mit dem RAG-Backend verbunden.
+* **Ablauf:** Wenn der Nutzer im Chat Fragen stellt wie *"Wie waren die Sales im letzten Quartal?"* oder *"Was sind die häufigsten IT-Probleme?"*, erkennt der Bot diese Absicht.
+* **Output:** Der Bot antwortet nicht nur mit Text, sondern generiert **in Echtzeit** das passende Diagramm und fügt es als Bild direkt in die Chat-Blase ein.
+
+### 2. Dashboard Access (UI-Integration)
+Für Nutzer, die einen schnellen Gesamtüberblick benötigen, ohne zu chatten.
+* **Feature:** Implementierung eines **"Analytics"-Buttons** auf der Chatbot-Weboberfläche.
+* **Funktion:** Ein Klick auf diesen Button öffnet eine dedizierte **HTML-Dashboard-Seite**. Auf dieser Seite werden alle verfügbaren Metriken (Sales-Kurven, HR-Statistiken) gesammelt visualisiert dargestellt.
+
+
+---
 
 ## Run with Docker
 
