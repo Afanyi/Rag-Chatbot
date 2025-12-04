@@ -22,6 +22,12 @@ export default function ChatPage() {
     },
     [send],
   );
+  // --- NEUE FUNKTION FÜR DEN BUTTON ---
+  const openDashboard = () => {
+    // Öffnet den FastAPI Endpunkt
+    window.open('http://localhost:8000/dashboard', '_blank');
+  };
+
 
   return (
     <main className="container">
@@ -32,6 +38,25 @@ export default function ChatPage() {
             <p className="header-subtitle">Fragen zu Unternehmensrichtlinien</p>
           </div>
           <div className="header-actions">
+            {/* --- NEUER BUTTON START --- */}
+            <button
+              onClick={openDashboard}
+              style={{
+                marginRight: '10px',
+                padding: '6px 12px',
+                borderRadius: '6px',
+                border: '1px solid #ddd',
+                cursor: 'pointer',
+                background: isDark ? '#333' : '#fff', // Passt sich Darkmode an
+                color: isDark ? '#fff' : '#333',
+                fontSize: '0.9rem'
+              }}
+              title="Öffne Business Analytics Dashboard"
+            >
+              Analytics
+            </button>
+            {/* --- NEUER BUTTON ENDE --- */}
+
             {!connected && (
               <div className="connection-status offline">
                 <span className="status-dot"></span>

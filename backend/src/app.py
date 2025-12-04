@@ -7,12 +7,14 @@ from typing import Optional, List, Dict
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, HTMLResponse
+from analytics_engine import ChatbotAnalytics
 from fastapi.middleware.cors import CORSMiddleware
 
 from pydantic import BaseModel
 
 from rag import RAGEngine
 from monitoring import MonitoringMiddleware, get_metrics, render_dashboard_html
+from analytics_engine import ChatbotAnalytics
 
 
 app = FastAPI(
@@ -34,6 +36,8 @@ app.add_middleware(
 app.add_middleware(MonitoringMiddleware)
 
 rag_engine = RAGEngine()
+
+analytics = ChatbotAnalytics(data_dir="./data")  #  Initialisiert Dummy-Daten
 
 
 class ChatRequest(BaseModel):
@@ -247,11 +251,79 @@ def root():
 def ping():
     return {"status": "ok"}
 
+# --- DASHBOARD ENDPUNKT  ---
+@app.get("/dashboard", response_class=HTMLResponse)
+def get_dashboard():
+    """Generiert die HTML-Seite mit allen Graphen für den Button."""
+    
+    # Bilder live generieren
+    sales_b64 = analytics.get_sales_chart()
+    hr_b64 = analytics.get_hr_stats_chart()
+    
+    # HTML Template
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>ChatN8 Analytics Dashboard</title>
+        <style>
+            body {{ font-family: 'Segoe UI', sans-serif; max_width: 900px; margin: 0 auto; padding: 40px; background-color: #f4f4f9; }}
+            .header {{ text-align: center; margin-bottom: 40px; }}
+            .card {{ background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 30px; }}
+            h1 {{ color: #333; }}
+            h2 {{ color: #4F46E5; border-bottom: 2px solid #eee; padding-bottom: 10px; }}
+            img {{ max_width: 100%; height: auto; border: 1px solid #eee; border-radius: 8px; }}
+            .footer {{ text-align: center; color: #888; margin-top: 50px; font-size: 0.9em; }}
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h1>📊 Business Insight Dashboard</h1>
+            <p>Live-Auswertung der Unternehmensdaten</p>
+        </div>
+        
+        <div class="card">
+            <h2>💰 Umsatzentwicklung (YTD)</h2>
+            <img src="{sales_b64}" alt="Sales Chart">
+        </div>
+
+        <div class="card">
+            <h2>👥 HR & IT Ticket-Verteilung</h2>
+            <img src="{hr_b64}" alt="HR Chart">
+        </div>
+        <div class="footer">Generiert vom ChatN8 Analytics Modul</div>
+    </body>
+    </html>
+    """
+    return HTMLResponse(content=html_content)
+
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     user_input = req.question or ""
     norm = user_input.strip().lower()
+
+    # --- ANALYTICS INTERCEPTOR ---
+    
+    # Fall A: Sales
+    if "sales" in norm or "umsatz" in norm or "verkauf" in norm:
+        image_b64 = analytics.get_sales_chart()
+        msg = (
+            "Hier ist die aktuelle Umsatzentwicklung (YTD) basierend auf den Live-Daten:\n\n"
+            f"![Sales Chart]({image_b64})"
+        )
+        return ChatResponse(answer=msg, sources=[])
+
+    # Fall B: HR / Tickets
+    if "hr" in norm or "ticket" in norm or "themen" in norm or "probleme" in norm:
+        image_b64 = analytics.get_hr_stats_chart()
+        msg = (
+            "Hier ist die Verteilung der häufigsten HR- und IT-Anfragen der letzten 30 Tage:\n\n"
+            f"![HR Chart]({image_b64})"
+        )
+        return ChatResponse(answer=msg, sources=[])
+    
+    
 
     # Globale Kommandos für neuen Chat
     if norm in {"new", "stop", "end"}:
@@ -318,3 +390,5 @@ def monitoring_json():
 @app.get("/monitoring/dashboard", response_class=HTMLResponse)
 def monitoring_dashboard():
     return render_dashboard_html()
+
+
