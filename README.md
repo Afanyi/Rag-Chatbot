@@ -452,7 +452,7 @@ The bot confirms that a new conversation has started and asks for a new question
 
 Tech Stack: Python, Pandas, Matplotlib, Seaborn
 
-###  Projekt-Überblick
+###  Überblick
 Dieses Modul ist die Analytics-Engine des Chatbots. Es ist verantwortlich für die Analyse von Unternehmensdaten (Sales & HR)
  und die Generierung von visuellen Reports (Diagrammen) in Echtzeit.
 
@@ -480,7 +480,7 @@ Ein technisches Highlight dieses Moduls ist der Verzicht auf physische Datei-Ope
     * **Frontend-Kompatibilität:** Der Base64-String kann nativ in HTML (`<img src="data:image/png;base64,...">`) oder Markdown gerendert werden.
           
 
-###  Projektstruktur
+###  Struktur
 
 chatbot_analytics
 
