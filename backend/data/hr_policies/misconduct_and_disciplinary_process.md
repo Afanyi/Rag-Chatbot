@@ -37,10 +37,10 @@ All investigations must be documented and handled confidentially.
 Depending on severity and frequency, measures may include:
 
 - Informal coaching and clarification of expectations
-- Written warning (Abmahnung)
+- Written warning
 - Final warning
 - Termination with notice
-- Immediate termination (fristlose Kündigung) in extreme cases,
+- Immediate termination in extreme cases,
   in line with local law
 
 HR must be involved in all formal measures. Works councils or

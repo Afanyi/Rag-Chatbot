@@ -47,7 +47,7 @@ export default function Composer({
           className="input"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Stelle eine Frage zu den HR-Richtlinien..."
+          placeholder="Ask a question about HR policies..."
           disabled={disabled}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {

@@ -24,7 +24,7 @@ app = FastAPI(
 # Allow frontend (Next.js) to call this API from another origin (localhost:3000)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # du kannst später z. B. auf ["http://localhost:3000"] einschränken
+    allow_origins=["*"],  # you can later restrict to e.g. ["http://localhost:3000"]
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -43,19 +43,19 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     sources: List[Dict]
-    ask_feedback: bool = False  # Flag pour demander le feedback après les sources
+    ask_feedback: bool = False  # Flag to request feedback after the sources
 
 
 @dataclass
 class ConversationState:
     """
-    Kleiner In-Memory-State für genau eine Unterhaltung.
-    Für mehrere Nutzer später: dict[id -> ConversationState].
+    Small in-memory state for exactly one conversation.
+    For multiple users later: dict[id -> ConversationState].
     """
 
     mode: str = "idle"  # "idle", "choose_policies", "await_policy_numbers", "confirm_answer"
-    policies: List[Dict[str, str]] = field(default_factory=list)  # aus rag_engine.list_policies()
-    selected_doc_ids: Optional[List[str]] = None  # Dateinamen; None = alle verwenden
+    policies: List[Dict[str, str]] = field(default_factory=list)  # from rag_engine.list_policies()
+    selected_doc_ids: Optional[List[str]] = None  # filenames; None = use all
     last_answer: Optional[str] = None
     last_question: Optional[str] = None
     last_used_all_policies: bool = True
@@ -69,41 +69,41 @@ class ConversationState:
         self.last_used_all_policies = True
 
 
-# Globaler State für diesen einfachen Bot
+# Global state for this simple bot
 conversation_state = ConversationState()
 
 
 def strip_hashes(text: str) -> str:
-    """Sicherheitshalber alle '#' aus Antworten entfernen."""
+    """Safely remove all '#' from answers."""
     return text.replace("#", "") if text else text
 
 
 def build_policy_list_message(policies: List[Dict[str, str]]) -> str:
     if not policies:
         return strip_hashes(
-            "Aktuell sind keine Policy-Dokumente hinterlegt. "
-            "Bitte prüfe den hr_policies Ordner auf dem Server."
+            "Currently no policy documents are available. "
+            "Please check the hr_policies folder on the server."
         )
 
     lines: List[str] = []
-    lines.append("Hier ist die Liste aller verfügbaren Policies:")
+    lines.append("Here is the list of all available policies:")
     lines.append("")
 
     for idx, p in enumerate(policies, start=1):
-        title = p.get("title") or p.get("doc_id") or "Unbenannte Policy"
+        title = p.get("title") or p.get("doc_id") or "Unnamed Policy"
         doc_id = p.get("doc_id", "")
         lines.append(f"{idx}. {title} ({doc_id})")
 
     lines.append("")
-    lines.append("Wie möchtest du die Antworten einschränken?")
+    lines.append("How would you like to restrict the answers?")
     lines.append(
-        "- Antworte mit yes oder 1, wenn du bestimmte Policy-Nummern auswählen möchtest."
+        "- Reply with yes or 1 if you want to select specific policy numbers."
     )
     lines.append(
-        "- Antworte direkt mit den Nummern, z. B. 1 3 oder 2,4,5, um diese Policies zu wählen."
+        "- Reply directly with the numbers, e.g. 1 3 or 2,4,5, to select these policies."
     )
     lines.append(
-        "- Antworte mit no oder 0, wenn alle Policies berücksichtigt werden sollen."
+        "- Reply with no or 0 if all policies should be considered."
     )
 
     return strip_hashes("\n".join(lines))
@@ -116,7 +116,7 @@ def parse_policy_numbers(text: str, max_index: int) -> List[int]:
         if not token:
             continue
         if not token.isdigit():
-            # ungültiges Token → komplette Eingabe ungültig
+            # invalid token → entire input invalid
             return []
         n = int(token)
         if 1 <= n <= max_index:
@@ -127,31 +127,31 @@ def parse_policy_numbers(text: str, max_index: int) -> List[int]:
 
 def handle_policy_selection(user_input: str) -> ChatResponse:
     """
-    Reaktionen, solange wir im Modus 'choose_policies' oder 'await_policy_numbers' sind.
+    Reactions while we are in 'choose_policies' or 'await_policy_numbers' mode.
     """
     state = conversation_state
     norm = user_input.strip().lower()
 
-    # yes / 1 → wir wollen bestimmte Policies auswählen, frage nach Nummern
+    # yes / 1 → we want to select specific policies, ask for numbers
     if norm in {"yes", "y", "ja", "j", "1"}:
         state.mode = "await_policy_numbers"
         msg = (
-            "Alles klar. Bitte gib jetzt die Policy-Nummern an, "
-            "z. B. 1 3 oder 1,2,5."
+            "All right. Please provide the policy numbers now, "
+            "e.g. 1 3 or 1,2,5."
         )
         return ChatResponse(answer=strip_hashes(msg), sources=[])
 
-    # no / 0 → alle Policies verwenden
+    # no / 0 → use all policies
     if norm in {"no", "n", "nein", "0"}:
         state.selected_doc_ids = None
         state.mode = "idle"
         msg = (
-            "Okay, ich verwende alle Policies, um deine Fragen zu beantworten. "
-            "Was möchtest du wissen?"
+            "Okay, I'll use all policies to answer your questions. "
+            "What would you like to know?"
         )
         return ChatResponse(answer=strip_hashes(msg), sources=[])
 
-    # Versuch, direkt Nummern zu parsen
+    # Try to parse numbers directly
     if state.policies:
         numbers = parse_policy_numbers(user_input, max_index=len(state.policies))
     else:
@@ -163,46 +163,46 @@ def handle_policy_selection(user_input: str) -> ChatResponse:
         state.mode = "idle"
         names = ", ".join(selected_ids)
         msg = (
-            f"Alles klar, ich nutze ab jetzt nur diese Policies: {names}.\n\n"
-            "Stelle mir jetzt deine Frage."
+            f"All right, I'll now use only these policies: {names}.\n\n"
+            "Ask me your question now."
         )
         return ChatResponse(answer=strip_hashes(msg), sources=[])
 
-    # alles andere → unrecognized
+    # everything else → unrecognized
     msg = (
-        "Antwort nicht erkannt. Bitte antworte mit yes/1, no/0 oder mit "
-        "Policy-Nummern wie 1 3 oder 2,4,5."
+        "Answer not recognized. Please reply with yes/1, no/0 or with "
+        "policy numbers like 1 3 or 2,4,5."
     )
     return ChatResponse(answer=strip_hashes(msg), sources=[])
 
 
 def handle_answer_confirmation(user_input: str) -> ChatResponse:
     """
-    Nach einer Antwort: fragen, ob sie hilfreich war.
-    Wenn Nutzer 'no' sagt und vorher nur ein Teil der Policies genutzt wurde,
-    wird die gleiche Frage noch einmal mit allen Policies beantwortet.
+    After an answer: ask if it was helpful.
+    If user says 'no' and only part of the policies were used before,
+    the same question is answered again with all policies.
     """
     state = conversation_state
     norm = user_input.strip().lower()
 
-    # Positive Bestätigung
+    # Positive confirmation
     if norm in {"yes", "y", "ja", "j", "1"}:
         state.mode = "idle"
         msg = (
-            "Super, freut mich, dass ich helfen konnte. "
-            "Wenn du weitere Fragen hast, stell sie einfach."
+            "Great, I'm glad I could help. "
+            "If you have more questions, just ask them."
         )
         return ChatResponse(answer=strip_hashes(msg), sources=[])
 
-    # Negative Bestätigung
+    # Negative confirmation
     if norm in {"no", "n", "nein", "0"}:
-        # Wenn wir vorher eingeschränkt hatten → nochmal mit allen Policies
+        # If we had restricted before → try again with all policies
         if state.last_question and not state.last_used_all_policies:
             try:
                 result = rag_engine.answer(
                     state.last_question,
                     top_k=5,
-                    policy_doc_ids=None,  # jetzt alle Policies
+                    policy_doc_ids=None,  # now all policies
                 )
             except Exception as exc:  # noqa: BLE001
                 raise HTTPException(status_code=500, detail=str(exc))
@@ -212,28 +212,28 @@ def handle_answer_confirmation(user_input: str) -> ChatResponse:
             state.mode = "confirm_answer"
 
             msg = (
-                "Danke für deine Rückmeldung. Ich habe deine Frage jetzt "
-                "mit allen verfügbaren Policies beantwortet:\n\n"
+                "Thank you for your feedback. I've now answered your question "
+                "with all available policies:\n\n"
                 f"{result['answer']}\n\n"
-                "War das jetzt hilfreicher? (yes/no)"
+                "Was that more helpful? (yes/no)"
             )
             return ChatResponse(
                 answer=strip_hashes(msg),
                 sources=result.get("sources", []),
             )
 
-        # Wir hatten schon alle Policies → nichts mehr auszupacken
+        # We already had all policies → nothing more to unpack
         state.mode = "idle"
         msg = (
-            "Auch mit allen Policies scheint es keine eindeutig passende Antwort zu geben. "
-            "Du kannst deine Frage gern anders formulieren oder konkreter machen."
+            "Even with all policies, there doesn't seem to be a clearly matching answer. "
+            "You can rephrase your question or make it more specific."
         )
         return ChatResponse(answer=strip_hashes(msg), sources=[])
 
-    # alles andere → unrecognized, im Confirm-Modus bleiben
+    # everything else → unrecognized, stay in confirm mode
     msg = (
-        "Antwort nicht erkannt. Bitte antworte mit yes/1 oder no/0, "
-        "damit ich weiß, ob dir die Antwort geholfen hat."
+        "Answer not recognized. Please reply with yes/1 or no/0, "
+        "so I know if the answer helped you."
     )
     return ChatResponse(answer=strip_hashes(msg), sources=[])
 
@@ -253,17 +253,17 @@ def chat(req: ChatRequest):
     user_input = req.question or ""
     norm = user_input.strip().lower()
 
-    # Globale Kommandos für neuen Chat
+    # Global commands for new chat
     if norm in {"new", "stop", "end"}:
         conversation_state.reset()
         msg = (
-            "Eine neue Unterhaltung wurde gestartet. "
-            "Du kannst z. B. policy list schreiben, um alle Richtlinien zu sehen, "
-            "oder direkt deine Frage stellen."
+            "A new conversation has been started. "
+            "You can e.g. write 'policy list' to see all policies, "
+            "or ask your question directly."
         )
         return ChatResponse(answer=strip_hashes(msg), sources=[])
 
-    # Policies auflisten
+    # List policies
     if norm in {"list", "policy list", "policylist", "policies"}:
         try:
             policies = rag_engine.list_policies()
@@ -277,14 +277,14 @@ def chat(req: ChatRequest):
         answer = build_policy_list_message(policies)
         return ChatResponse(answer=answer, sources=[])
 
-    # Nach aktuellem Modus routen
+    # Route by current mode
     if conversation_state.mode in {"choose_policies", "await_policy_numbers"}:
         return handle_policy_selection(user_input)
 
     if conversation_state.mode == "confirm_answer":
         return handle_answer_confirmation(user_input)
 
-    # Normaler Frage-Flow: RAG mit ausgewählten Policies (oder allen)
+    # Normal question flow: RAG with selected policies (or all)
     policy_doc_ids = conversation_state.selected_doc_ids
 
     try:
@@ -296,17 +296,17 @@ def chat(req: ChatRequest):
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(exc))
 
-    # Kontext für mögliche Nachfrage merken
+    # Remember context for possible follow-up
     conversation_state.last_question = user_input
     conversation_state.last_answer = result["answer"]
     conversation_state.last_used_all_policies = policy_doc_ids is None
     conversation_state.mode = "confirm_answer"
 
-    # Antwort ohne Feedback-Frage (la question sera affichée après les sources dans le frontend)
+    # Answer without feedback question (the question will be displayed after the sources in the frontend)
     return ChatResponse(
         answer=strip_hashes(result["answer"]),
         sources=result.get("sources", []),
-        ask_feedback=True,  # Le frontend affichera la question après les sources
+        ask_feedback=True,  # The frontend will display the question after the sources
     )
 
 

@@ -1,22 +1,22 @@
 ---
-title: "Urlaubs- und Remote-Arbeitsrichtlinie"
-description: "Regeln für Urlaubstage, Krankheitstage und Remote-Arbeit"
+title: "Vacation and Remote Work Policy"
+description: "Rules for vacation days, sick days and remote work"
 ---
 
-# Urlaubs- und Remote-Arbeitsrichtlinie
+# Vacation and Remote Work Policy
 
-## Urlaubstage
+## Vacation Days
 
-Mitarbeiter haben Anspruch auf **30 Urlaubstage pro Jahr**.
+Employees are entitled to **30 vacation days per year**.
 
-Nicht genutzte Urlaubstage können bis zum **31. März des folgenden Jahres** übertragen werden.
+Unused vacation days can be carried over until **March 31 of the following year**.
 
-## Krankheitstage
+## Sick Days
 
-Ein ärztliches Attest ist erforderlich für Abwesenheiten von mehr als drei aufeinanderfolgenden Tagen.
+A medical certificate is required for absences of more than three consecutive days.
 
-## Remote-Arbeit
+## Remote Work
 
-Mitarbeiter können bis zu **drei Tage pro Woche** remote arbeiten, mit vorheriger Genehmigung ihres Managers.
+Employees may work remotely up to **three days per week**, with prior approval from their manager.
 
-Die Remote-Arbeit muss den technischen und sicherheitstechnischen Anforderungen des Unternehmens entsprechen.
+Remote work must meet the technical and security requirements of the company.
