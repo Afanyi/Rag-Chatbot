@@ -29,20 +29,20 @@ export default function ChatPage() {
         <div className="header">
           <div className="header-content">
             <h1>HR-Chat</h1>
-            <p className="header-subtitle">Fragen zu Unternehmensrichtlinien</p>
+            <p className="header-subtitle">Questions about company policies</p>
           </div>
           <div className="header-actions">
             {!connected && (
               <div className="connection-status offline">
                 <span className="status-dot"></span>
-                Verbindung zum Server...
+                Connecting to server...
               </div>
             )}
             <button
               className="dark-mode-toggle"
               onClick={toggleDarkMode}
-              aria-label="Dark Mode umschalten"
-              title={isDark ? 'Hellmodus aktivieren' : 'Dunkelmodus aktivieren'}
+              aria-label="Toggle dark mode"
+              title={isDark ? 'Enable light mode' : 'Enable dark mode'}
             >
               {isDark ? '☀️' : '🌙'}
             </button>

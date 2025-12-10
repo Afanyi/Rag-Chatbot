@@ -26,10 +26,10 @@ export default function MessageBubble({
         <div className="text">{message.text}</div>
         {hasSources && message.sources && (
           <div className="sources">
-            <div className="sources-label">📄 Quellen:</div>
+            <div className="sources-label">📄 Sources:</div>
             <div className="sources-list">
               {message.sources.map((source, idx) => (
-                <span key={idx} className="source-badge" title={`Abschnitt ${source.chunk_index}`}>
+                <span key={idx} className="source-badge" title={`Section ${source.chunk_index}`}>
                   {source.source.replace('.md', '')}
                 </span>
               ))}
@@ -39,22 +39,22 @@ export default function MessageBubble({
         {shouldAskFeedback && (
           <div className="feedback-section">
             <div className="feedback-question">
-              War diese Antwort hilfreich und beantwortet sie deine Frage?
+              Was this answer helpful and did it answer your question?
             </div>
             <div className="reactions">
               <button
                 className="reaction-btn reaction-positive"
                 onClick={() => handleReaction('yes')}
-                title="Antwort war hilfreich"
+                title="Answer was helpful"
               >
-                👍 Ja
+                👍 Yes
               </button>
               <button
                 className="reaction-btn reaction-negative"
                 onClick={() => handleReaction('no')}
-                title="Antwort war nicht hilfreich"
+                title="Answer was not helpful"
               >
-                👎 Nein
+                👎 No
               </button>
             </div>
           </div>

@@ -16,7 +16,7 @@ export function useChatState() {
       id: uid(),
       role: 'bot',
       text:
-        'Hallo! Ich bin dein HR-Chatbot. Stelle mir eine Frage zu den Unternehmensrichtlinien.',
+        'Hello! I am your HR chatbot. Ask me a question about company policies.',
       timestamp: Date.now(),
     },
   ]);

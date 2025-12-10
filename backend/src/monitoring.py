@@ -12,7 +12,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from config import Config
 
 
-# === Logging-Setup ===
+# === Logging Setup ===
 log_dir = Path(Config.LOG_DIR)
 log_dir.mkdir(parents=True, exist_ok=True)
 
@@ -36,7 +36,7 @@ if not error_logger.handlers:
     error_logger.addHandler(eh)
 
 
-# === Metriken im Speicher ===
+# === Metrics in memory ===
 _metrics = {
     "total_requests": 0,
     "total_errors": 0,
@@ -49,9 +49,9 @@ _metrics = {
 class MonitoringMiddleware(BaseHTTPMiddleware):
     """
     FastAPI Middleware:
-    - zählt alle Requests
-    - misst Latenz
-    - loggt Fehler in eigenes Logfile
+    - counts all requests
+    - measures latency
+    - logs errors to separate logfile
     """
 
     async def dispatch(self, request: Request, call_next: Callable):
@@ -74,7 +74,7 @@ class MonitoringMiddleware(BaseHTTPMiddleware):
                 f"{request.method} {path} | ERROR: {exc} | "
                 f"client={request.client.host if request.client else 'unknown'}"
             )
-            # Fehler weiterwerfen, damit FastAPI einen 500er erzeugt
+            # Re-raise error so FastAPI generates a 500
             raise
         finally:
             latency_ms = (time.perf_counter() - start) * 1000.0
@@ -87,7 +87,7 @@ class MonitoringMiddleware(BaseHTTPMiddleware):
 
 def get_error_logs(limit: int = 50) -> List[str]:
     """
-    Gibt die letzten 'limit' Zeilen aus dem Error-Log zurück.
+    Returns the last 'limit' lines from the error log.
     """
     if not error_log_path.exists():
         return []
@@ -98,10 +98,10 @@ def get_error_logs(limit: int = 50) -> List[str]:
 
 def get_metrics() -> Dict[str, Any]:
     """
-    Stellt Metriken als Python-Dict bereit.
-    Jetzt inkl. letzter Error-Logzeilen für das Live-Dashboard.
+    Provides metrics as a Python dict.
+    Now including last error log lines for the live dashboard.
     """
-    total_req = _metrics["total_requests"] or 1  # division by zero vermeiden
+    total_req = _metrics["total_requests"] or 1  # avoid division by zero
     avg_latency = _metrics["total_latency_ms"] / total_req
 
     return {
@@ -117,12 +117,12 @@ def get_metrics() -> Dict[str, Any]:
 
 def render_dashboard_html() -> HTMLResponse:
     """
-    Erzeugt ein einfaches HTML-Dashboard, das sich alle 5 Sekunden
-    die aktuellen Daten vom /monitoring-Endpoint holt (live, nicht statisch).
+    Creates a simple HTML dashboard that fetches current data
+    from the /monitoring endpoint every 5 seconds (live, not static).
     """
     html = """
     <!DOCTYPE html>
-    <html lang="de">
+    <html lang="en">
     <head>
         <meta charset="utf-8">
         <title>Monitoring Dashboard</title>
@@ -158,17 +158,17 @@ def render_dashboard_html() -> HTMLResponse:
     <body>
         <h1>Monitoring Dashboard</h1>
         <p class="subtitle">
-            Live-Daten (aktualisieren sich alle 5 Sekunden). Quelle: /monitoring
+            Live data (updates every 5 seconds). Source: /monitoring
         </p>
 
         <div class="card">
             <h2>System Metrics</h2>
-            <pre id="metrics">Lade Metriken...</pre>
+            <pre id="metrics">Loading metrics...</pre>
         </div>
 
         <div class="card">
-            <h2>Error Logs (letzte Einträge)</h2>
-            <pre id="errors">Lade Fehler...</pre>
+            <h2>Error Logs (latest entries)</h2>
+            <pre id="errors">Loading errors...</pre>
         </div>
 
         <script>
@@ -188,13 +188,13 @@ def render_dashboard_html() -> HTMLResponse:
                     if (recentErrors.length > 0) {
                         errorsEl.textContent = recentErrors.join('\\n');
                     } else {
-                        errorsEl.textContent = 'Keine Fehler protokolliert.';
+                        errorsEl.textContent = 'No errors logged.';
                     }
                 } catch (err) {
                     const metricsEl = document.getElementById('metrics');
                     const errorsEl = document.getElementById('errors');
-                    metricsEl.textContent = 'Fehler beim Laden der Metriken: ' + err;
-                    errorsEl.textContent = 'Fehler beim Laden der Error-Logs: ' + err;
+                    metricsEl.textContent = 'Error loading metrics: ' + err;
+                    errorsEl.textContent = 'Error loading error logs: ' + err;
                 }
             }
 
