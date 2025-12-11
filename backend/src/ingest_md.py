@@ -75,6 +75,10 @@ def load_markdown_files(docs_path: Path) -> List[Tuple[str, str, dict]]:
 
     print("Files in docs_path:", list(docs_path.rglob("*.md")))
     for path in docs_path.rglob("*.md"):
+
+        if path.name.lower() in {"question_intents.md"}:
+            continue
+
         text = path.read_text(encoding="utf-8")
         if not text.strip():
             continue

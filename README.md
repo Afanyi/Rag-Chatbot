@@ -1,13 +1,14 @@
+
 # Business Insight / HR Chatbot  
 _ws25_26_apip_do1_grp02_
 
 > **Short Description**
-
+>
 > This demo application from the Python practical course (Winter Semester 2025/26) allows employees to ask questions about internal HR/business policies in everyday language.
 > The answers are based on locally stored Markdown documents and are generated with **Ollama (LLM locally and free)** for natural, structured responses.
 
 A small full-stack demo application from the **Python Praktikum (WS25/26, h_da)**.  
-Employees can ask natural-language questions about internal HR / Business policies and get answers based on uploaded Markdown documents. The system uses **Ollama** (local, free LLM) for improved answer quality.
+Employees can ask natural-language questions about internal HR / Business policies and get answers based on uploaded Markdown documents. The system uses **Ollama** (local, free LLM) for improved answer quality and an **intent layer** so that logically equivalent questions get **identical answers**, even if they are phrased differently.
 
 ---
 
@@ -17,9 +18,12 @@ Employees can ask natural-language questions about internal HR / Business polici
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [How it Works](#how-it-works)
+- [Intent-Based Question Matching](#intent-based-question-matching)
 - [Ollama Integration](#ollama-integration)
 - [UI Features](#ui-features)
 - [Interactive Policy Selection](#interactive-policy-selection)
+- [Chatbot Analytics & Visualization Extension](#chatbot-analytics--visualization-extension)
+- [Security-Testing Toolkit](#security-testing-toolkit)
 - [Run with Docker](#run-with-docker)
 - [Local Development (without Docker)](#local-development-without-docker)
 - [Supported Questions / Data](#supported-questions--data)
@@ -40,6 +44,7 @@ The project consists of:
   - uses **Ollama** (local LLM) for natural, structured answer generation
   - exposes a `/chat` endpoint answering questions based on those documents
   - supports an **interactive policy selection flow** (see below)
+  - uses an **intent matcher + answer cache** so that different phrasings of the same question lead to **exactly the same answer**
 - a **Next.js frontend** that provides a professional chat interface with:
   - **Dark Mode** toggle for comfortable viewing
   - **Fullscreen layout** for optimal space usage
@@ -85,12 +90,14 @@ ws25_26_apip_do1_grp02/
 │   ├── Dockerfile              # Backend image definition
 │   ├── data/
 │   │   ├── chroma/             # ChromaDB index (created/updated at runtime)
-│   │   └── hr_policies/        # Markdown documents for ingestion
+│   │   ├── hr_policies/        # Markdown policy documents for ingestion
+│   │   └── question_intents.md # Intent definitions (NOT ingested into Chroma)
 │   ├── logs/                   # Backend logs (requests + errors)
 │   └── src/
-│       ├── app.py              # FastAPI app (routes, CORS, chat logic)
+│       ├── app.py              # FastAPI app (routes, CORS, chat logic, state machine)
 │       ├── config.py           # Config (paths, model selection, Ollama settings)
 │       ├── ingest_md.py        # Markdown → ChromaDB ingestion pipeline
+│       ├── intents.py          # IntentMatcher + LLM-assisted classification & caching
 │       ├── monitoring.py       # Monitoring middleware + /monitoring endpoints
 │       ├── rag.py              # RAG engine (embedding + retrieval + Ollama integration)
 │       ├── main.py             # Optional entrypoint wrapper
@@ -101,68 +108,20 @@ ws25_26_apip_do1_grp02/
     └── app/
         ├── page.tsx            # Root page → renders ChatPage
         ├── layout.tsx          # Global layout
-        ├── globas.css          # Global / chat styling with animations
+        ├── globals.css         # Global / chat styling with animations
         ├── components/
-        │   ├── ChatPage.tsx     # Main chat page with header
-        │   ├── ChatWindow.tsx  # Chat window with typing indicator
-        │   ├── Composer.tsx    # Input with spinner
+        │   ├── ChatPage.tsx      # Main chat page with header
+        │   ├── ChatWindow.tsx    # Chat window with typing indicator + feedback
+        │   ├── Composer.tsx      # Input with spinner
         │   └── MessageBubble.tsx # Messages with source badges
         ├── hooks/
-        │   └── useChatState.ts # Chat state + HTTP calls to backend
+        │   └── useChatState.ts   # Chat state + HTTP calls to backend
         └── lib/
-            ├── types.ts        # Message and Source data types
-            └── time.ts         # Timestamp formatting helper
+            ├── types.ts          # Message and Source data types
+            └── time.ts           # Timestamp formatting helper
 ````
 
 ---
-
-## Security-Testing Toolkit
-
-Dieses Projekt enthält ein eigenständiges Security-Testing-Modul im Ordner `/security/`.  
-Das Modul ist vollständig unabhängig vom Haupt-RAG-System und dient der Sicherheitsprüfung sowie der Codequalität.
-
-### Funktionen
-
-- **Dependency Vulnerability Scan (pip-audit)**  
-  Prüft Python-Abhängigkeiten auf bekannte Sicherheitslücken und erzeugt einen detaillierten JSON-Report.
-
-- **Static Code Security Analysis (bandit)**  
-  Statische Analyse des Python-Codes – Erkennung unsicherer Funktionen, potenzieller Injection-Vektoren, fehlender Validierung usw.
-
-- **Endpoint Smoke Tests**  
-  Testet grundlegende API-Endpunkte (`/ping`, `/message`) auf Erreichbarkeit, Timeout-Verhalten und korrekte Fehlerbehandlung.
-
-### Ordnerstruktur
-
-```text
-security/
-├── dependency_check.py       # pip-audit wrapper + JSON report
-├── run_bandit.py             # Bandit static analysis + JSON report
-├── endpoint_smoketests.py    # HTTP smoke tests for backend endpoints
-└── README.md                 # Documentation of the security toolkit
-```
-
-###  Ausführung
-
-```bash
-cd security
-python dependency_check.py
-python run_bandit.py
-python endpoint_smoketests.py
-```
-
-### Reports
-
-- `dependency_report.json`  
-- `bandit_report.json`
-
-### Ziel
-
-Das Security-Modul ist ein **unabhängiges Erweiterungsmodul**, wie im Praktikum gefordert.  
-Es verbessert die Softwarequalität und kann optional in CI-Pipelines integriert werden.
-
----
-
 
 ## How it Works
 
@@ -171,16 +130,17 @@ Es verbessert die Softwarequalität und kann optional in CI-Pipelines integriert
 When the backend container starts, it runs `ingest_md.py`:
 
 1. Reads all `.md` files from `backend/data/hr_policies/`.
-2. Parses optional front matter (e.g. `title`, `description`).
-3. Splits the documents into text chunks (section-aware, based on headings and length).
-4. Computes embeddings using `sentence-transformers`.
-5. Stores chunks + embeddings + metadata (source path, chunk index, section title)
+2. **Skips** the special file `question_intents.md` (only used by the intent layer, not as a policy).
+3. Parses optional front matter (e.g. `title`, `description`).
+4. Splits the documents into text chunks (section-aware, based on headings and length).
+5. Computes embeddings using `sentence-transformers`.
+6. Stores chunks + embeddings + metadata (source path, `doc_id`, chunk index, section title)
    in a ChromaDB collection under `backend/data/chroma/`.
 
 If you add or modify Markdown files, restart the backend container to re-ingest.
 Optionally, you can set `INGEST_RESET=1` to drop and rebuild the collection from scratch.
 
-### 2. Answering Questions (RAG)
+### 2. Answering Questions (RAG Pipeline)
 
 The frontend sends requests to:
 
@@ -195,23 +155,26 @@ Content-Type: application/json
 
 The backend:
 
-1. Embeds the question with the same sentence-transformer model used for ingestion.
-2. Queries ChromaDB for the most relevant chunks (optionally restricted to selected policies).
-3. **Uses Ollama LLM** to generate a natural, structured answer from the retrieved chunks (if Ollama is enabled).
-4. Falls back to intelligent formatting if Ollama is unavailable.
-5. Returns JSON:
+1. **Intent step:** Tries to map the question to a known intent (see below).
+   If an intent is detected, a canonical question and recommended policy set are used.
+2. Embeds the (canonical) question with the same sentence-transformer model used for ingestion.
+3. Queries ChromaDB for the most relevant chunks (optionally restricted to selected policies or intent-specific policies).
+4. **Uses Ollama LLM** to generate a natural, structured answer from the retrieved chunks (if Ollama is enabled).
+5. Falls back to a simple message if Ollama is unavailable.
+6. Returns JSON:
 
 ```json
 {
-  "answer": "Mitarbeiter haben Anspruch auf 30 Urlaubstage pro Jahr.\n\nNicht genutzte Urlaubstage können bis zum 31. März des folgenden Jahres übertragen werden.",
+  "answer": "Employees have 30 vacation days per calendar year. Unused days can generally be carried over until March 31 of the following year, after which they expire unless there is an approved exception.",
   "sources": [
     {
-      "label": "1",
-      "source": "gitlab_vacation_policy",
+      "doc_id": "gitlab_vacation_policy.md",
+      "section_title": "Annual Vacation Entitlement",
       "chunk_index": 1,
       "distance": 0.12
     }
-  ]
+  ],
+  "ask_feedback": true
 }
 ```
 
@@ -221,23 +184,146 @@ The frontend displays:
 * the bot answer (`role: 'bot'`) with a timestamp
 * **source badges** showing which documents were used
 * **loading indicators** during processing
+* feedback buttons (👍 / 👎)
 
-After each answer, the backend appends a short follow-up question asking whether the answer was helpful.
+### 3. Feedback & Conversation State
 
-### 3. Monitoring
+The backend keeps a small in-memory `ConversationState`:
 
-The backend includes a small monitoring module:
+* current mode (`idle`, `choose_policies`, `await_policy_numbers`, `confirm_answer`)
+* which policies (if any) the user has selected
+* last question & last answer
+* whether the last answer used all policies or only a subset
 
-* `GET /ping` – simple health check
-* `GET /monitoring` – JSON metrics:
+After each answer, the backend enters `confirm_answer` mode and expects feedback:
 
-  * total requests, total errors, accumulated latency, per-path stats
-  * last error log entries (`recent_errors`)
-* `GET /monitoring/dashboard` – HTML dashboard view that:
+* **`yes` / `1` / 👍**
+  → marks the answer as helpful, returns to `idle`.
 
-  * renders a small HTML page
-  * fetches `/monitoring` every 5 seconds via JavaScript
-  * updates metrics and error logs live in the browser (no manual reload needed)
+* **`no` / `0` / 👎**
+  → if the answer previously used only selected policies, it re-answers the *same question* using **all** policies. Otherwise, it explains that no clearer answer exists in the current documents.
+
+If the user types something **else** in `confirm_answer` mode (e.g. a totally new question), the backend now interprets it as a **new question** and returns to the normal RAG pipeline instead of repeatedly printing “Answer not recognized”.
+
+---
+
+## Intent-Based Question Matching
+
+A key feature is the **intent layer** that sits between the raw user question and the RAG engine.
+
+> Goal: allow users to ask the **same logical question** in 4–6 different ways
+> (with or without keywords) and still get **exactly the same answer text and sources**.
+
+### 1. Intent Definitions (`question_intents.md`)
+
+Intents and examples are defined in:
+
+```text
+backend/data/question_intents.md
+```
+
+This file is written in Markdown and groups questions by intent, e.g.:
+
+```markdown
+## Intent: vacation.days_per_year
+
+Number of vacation days per year & carry-over rules.
+
+- How many vacation days per year am I entitled to as an employee?
+- What is my annual paid leave entitlement in days?
+- How many days of annual leave do we get in this company?
+- Can I carry over unused vacation days into the next year, and if so, until when?
+- When do my remaining vacation days expire if I don’t use them?
+- What happens to my unused vacation if I haven’t taken it by the end of the year?
+```
+
+All questions under one intent are considered **logically equivalent**.
+This file is **not** ingested into ChromaDB.
+
+### 2. IntentMatcher (`intents.py`)
+
+The `IntentMatcher` class:
+
+* loads `question_intents.md`
+* reuses the same embedding model as the RAG engine
+* embeds all example questions
+* for each user question:
+
+  1. finds the most similar example question via cosine similarity
+  2. if similarity is high → accepts that intent
+  3. if similarity is only moderate:
+
+     * collects the top-k candidate intents
+     * optionally asks Ollama:
+       “Given these candidate intents and the user question, which intent ID is best?”
+       (or `NONE` if nothing fits)
+
+Each intent has:
+
+* an `intent_id` (e.g. `vacation.days_per_year`)
+* a short description
+* a `canonical_question` (the version we always send into RAG)
+* a list of recommended policy documents (e.g. `["gitlab_vacation_policy.md"]`)
+
+### 3. Policy Mapping by Intent
+
+Intent IDs use prefixes that map to policies, e.g.:
+
+* `vacation.*` → `gitlab_vacation_policy.md`
+* `working_hours.*` → `working_hours_policy.md`
+* `remote_work.*` → `remote_work_policy.md`
+* `data_protection.*` → `data_protection_and_it_security.md`
+* `employee.rights_*` → `employee_rights_and_obligations.md`
+* …
+
+If the user didn’t manually select policies, the backend uses this mapping to choose a **sensible default** set of documents for the question.
+
+### 4. Intent-Aware Answer Caching
+
+To guarantee stable answers for paraphrases, the backend maintains a cache keyed by:
+
+```text
+(intent_id, policy_key)
+```
+
+where `policy_key` is:
+
+* `"ALL"` if all policies are used, or
+* a comma-separated list of selected policy IDs.
+
+Workflow:
+
+1. The **first** time an intent is used with a given policy selection:
+
+   * RAG engine runs normally (retrieve → Ollama)
+   * result (`answer` + `sources`) is stored in `intent_answer_cache`.
+
+2. On all **later** questions that map to the same `(intent_id, policy_key)`:
+
+   * the answer and sources are taken directly from the cache
+   * the LLM is not called again
+   * the user sees **identical text** and identical sources, even if their wording is different.
+
+This makes the chatbot deterministic and consistent for policy questions.
+
+### 5. Example: Vacation Entitlement
+
+All of these questions:
+
+* “How many vacation days per year am I entitled to as an employee?”
+* “What is my annual paid leave entitlement in days?”
+* “How many days of annual leave do we get in this company?”
+* “Can I carry over unused vacation days into the next year, and if so, until when?”
+* “When do my remaining vacation days expire if I don’t use them?”
+* “What happens to my unused vacation if I haven’t taken it by the end of the year?”
+
+map to the same intent: `vacation.days_per_year`.
+
+Therefore, they all trigger:
+
+* the same canonical question internally,
+* the same set of policies (e.g. `gitlab_vacation_policy.md`),
+* and, thanks to the cache, **exactly the same final answer + sources**.
 
 ---
 
@@ -269,7 +355,7 @@ OLLAMA_ENABLED: "true"
 
 ### Disable Ollama
 
-To use the simple concatenation method instead:
+To use the simple fallback method instead:
 
 ```yaml
 OLLAMA_ENABLED: "false"
@@ -277,10 +363,11 @@ OLLAMA_ENABLED: "false"
 
 ### How it Works
 
-1. **Retrieval**: ChromaDB finds relevant document chunks
-2. **Generation**: Ollama generates a natural answer from the chunks
-3. **Fallback**: If Ollama is unavailable, intelligent formatting is used
-4. **Post-processing**: Answer is cleaned and structured
+1. **Retrieval**: ChromaDB finds relevant document chunks.
+2. **Intent layer** (if active): canonical question & cache selection.
+3. **Generation**: Ollama generates a natural answer from question + context.
+4. **Fallback**: If Ollama is unavailable, a generic message is returned.
+5. **Post-processing**: Answer is cleaned (e.g. removing Markdown headers) and sent to the UI.
 
 ---
 
@@ -290,75 +377,60 @@ OLLAMA_ENABLED: "false"
 
 The chat interface supports **Dark Mode** for comfortable viewing in low-light conditions:
 
-- **Toggle button** in the header (🌙/☀️)
-- **Automatic detection** of system preference
-- **Persistent setting** saved in localStorage
-- **Smooth transitions** between light and dark themes
-- **Full theme support** for all UI elements (messages, inputs, badges, etc.)
-
-To toggle: Click the moon/sun icon in the top-right corner of the header.
+* **Toggle button** in the header (🌙/☀️)
+* **Automatic detection** of system preference
+* **Persistent setting** saved in localStorage
+* **Smooth transitions** between light and dark themes
+* **Full theme support** for all UI elements (messages, inputs, badges, etc.)
 
 ### 📱 Fullscreen Layout
 
 The chatbot uses the **full screen space** for optimal user experience:
 
-- **100vh/100vw** layout (no wasted space)
-- **No padding/margins** around the chat interface
-- **Responsive design** that adapts to screen size
-- **Professional appearance** suitable for production use
+* **100vh/100vw** layout (no wasted space)
+* **No padding/margins** around the chat interface
+* **Responsive design** that adapts to screen size
+* **Professional appearance** suitable for production use
 
 ### Source Badges
 
 Each bot response displays **source badges** showing which documents were used:
 
-- Clean file names (no paths, no `.md` extension)
-- Hover effects for better interactivity
-- Visual indication of information sources
-- Positioned below the answer text
+* Clean file names (no paths, no `.md` extension)
+* Hover effects for better interactivity
+* Visual indication of information sources
+* Positioned below the answer text
 
 ### Loading Indicators
 
-- **Typing indicator**: "Bot schreibt..." animation during processing
-- **Spinner**: Animated spinner in the Send button
-- **Input disabled**: Prevents multiple simultaneous requests
-- **Smooth animations** for better visual feedback
+* **Typing indicator**: "Bot schreibt..." animation during processing.
+* **Spinner**: Animated spinner in the Send button.
+* **Input disabled**: Prevents multiple simultaneous requests.
+* **Smooth animations** for better visual feedback.
 
 ### Quick Feedback (👍/👎)
 
 After each bot response, users can quickly provide feedback:
 
-- **👍 Ja** button: Indicates the answer was helpful
-- **👎 Nein** button: Indicates the answer was not helpful
-- **No typing required**: Just click the button instead of typing "yes/no"
-- **Positioned after sources**: Feedback section appears below source badges
-- **Color-coded buttons**: Green for positive, red for negative feedback
-
-This feedback helps improve the system and is used by the backend to refine responses.
+* **👍 Ja** button: Indicates the answer was helpful.
+* **👎 Nein** button: Indicates the answer was not helpful.
+* No typing required – just click a button instead of entering `yes` / `no`.
+* The frontend sends these as short “yes/no” messages to `/chat`.
 
 ### Auto-Focus Input
 
 The message input field is **automatically focused** for seamless typing:
 
-- **Focus on page load**: Input is ready immediately
-- **Focus after sending**: Automatically refocuses after sending a message
-- **Focus after response**: Refocuses when a bot response is received
-- **No clicking needed**: Start typing immediately without clicking the input
+* Focus on page load.
+* Focus after sending.
+* Focus after a bot response.
 
 ### Professional Header
 
-- **Title**: "HR-Chat" instead of generic "Chat"
-- **Subtitle**: "Fragen zu Unternehmensrichtlinien"
-- **Connection status**: Only shown when offline
-- **Dark Mode toggle**: Easy access to theme switching
-- **Modern design**: Clean, professional appearance
-
-### Clean Answer Format
-
-- No verbose "Auszug aus..." prefixes
-- No section numbering in the main text
-- Natural, readable text generated by Ollama
-- Structured with bullet points when relevant
-- Feedback question appears **after sources**, not in the main text
+* Title: “HR-Chat”.
+* Subtitle: “Fragen zu Unternehmensrichtlinien”.
+* Connection status (only when offline).
+* Dark Mode toggle (sun/moon icon).
 
 ---
 
@@ -375,7 +447,7 @@ If the user types:
 * `policylist`
 * `policies`
 
-the backend responds with a numbered list of all Markdown policy files (`hr_policies/*.md`), including their titles (from front matter or first heading), for example:
+the backend responds with a numbered list of all policy files (`hr_policies/*.md`), including their titles (from front matter or first heading), for example:
 
 ```text
 Hier ist die Liste aller verfügbaren Policies:
@@ -404,37 +476,33 @@ After the list, the user can:
   * `1 3`
   * `1,3,5`
   * `2;4`
-    → bot stores the selected policy document IDs and confirms:
-    “I will now use only these policies … ask your question.”
+
+  → bot stores the selected document IDs and confirms:
+  “I will now use only these policies … ask your question.”
 
 * reply with `no` / `0`
-  → bot will answer future questions using **all** available policies.
+  → bot will use **all** policies for subsequent questions.
 
-If the input cannot be understood in this context, the bot replies with an **“unrecognized answer”** hint and repeats what is expected (`yes/1`, `no/0`, or numbers).
+If the input cannot be understood in this context, the bot replies with an **“unrecognized answer”** hint and repeats what is expected.
 
 ### Answer confirmation & fallback to all policies
 
-After answering a question, the backend always appends:
+After answering a question, the backend enters `confirm_answer` mode and expects feedback:
 
-```text
-War diese Antwort hilfreich und beantwortet sie deine Frage? (yes/1 oder no/0)
-```
+* `yes` / `1` / 👍
+  → bot acknowledges and goes back to `idle`.
 
-If the user replies:
-
-* `yes` / `1`
-  → bot acknowledges and returns to idle mode.
-
-* `no` / `0`:
+* `no` / `0` / 👎
 
   * if the initial answer used only a **subset of policies**, the bot automatically:
 
     1. re-answers the *same question* using **all** policies,
     2. shows the new answer,
     3. asks again if this was more helpful.
+
   * if the initial answer already used all policies, the bot explains that there is no clearer answer in the current documents and suggests rephrasing the question.
 
-Any other input is treated as “unrecognized” in confirmation mode and the bot asks again for `yes/1` or `no/0`.
+If the user types something else (e.g. a brand-new question), the bot now exits `confirm_answer` mode and treats the input as a **new question**.
 
 ### Starting a new conversation
 
@@ -445,89 +513,116 @@ At any time, the user can type:
 * `end`
 
 This resets the conversation state (selected policies, last question/answer, mode).
-The bot confirms that a new conversation has started and asks for a new question or suggests using `policy list` again.
+The bot confirms that a new conversation has started.
 
 ---
-## Chatbot Analytics & Visualization Extension 
+
+## Chatbot Analytics & Visualization Extension
 
 Tech Stack: Python, Pandas, Matplotlib, Seaborn
 
-###  Überblick
-Dieses Modul ist die Analytics-Engine des Chatbots. Es ist verantwortlich für die Analyse von Unternehmensdaten (Sales & HR)
- und die Generierung von visuellen Reports (Diagrammen) in Echtzeit.
+### Überblick
 
+Dieses Modul ist die Analytics-Engine des Chatbots. Es ist verantwortlich für die Analyse von Unternehmensdaten (Sales & HR) und die Generierung von visuellen Reports (Diagrammen).
 
-###  Architektur & Design-Entscheidungen
+### Architektur & Design-Entscheidungen
 
-- Die gesamte Logik ist in der Klasse ChatbotAnalytics gekapselt. Das Hauptsystem ruft lediglich Methoden wie get_sales_chart() auf.
+* Die gesamte Logik ist in der Klasse `ChatbotAnalytics` gekapselt.
+  Das Hauptsystem ruft lediglich Methoden wie `get_sales_chart()` auf.
+* **Unabhängigkeit (Mocking):** Das System nutzt einen Dummy Data Layer.
+* **In-Memory Processing:** Diagramme werden nicht als Dateien auf dem Server gespeichert, sondern direkt als Base64-Stream an das Frontend gesendet.
 
-- Unabhängigkeit (Mocking): Das System nutzt einen Dummy Data Layer. 
+#### Warum Base64-Stream?
 
-- In-Memory Processing: Diagramme werden nicht als Dateien auf dem Server gespeichert (was I/O-Last und Müll verursacht), sondern direkt als Base64-Stream an das Frontend gesendet.
+* Klassische Ansätze speichern temporäre PNG-Dateien auf der Festplatte (`temp.png`) → I/O-Latenz + Dateileichen.
+* Unser Ansatz:
 
-#### Warum Base64-Stream
+  1. Matplotlib schreibt das Diagramm in einen Byte-Buffer im RAM (`io.BytesIO`).
+  2. Dieser Buffer wird in einen **Base64-String** encodiert.
+  3. Der String wird als Payload an das Frontend gesendet.
+* Vorteile:
 
-Ein technisches Highlight dieses Moduls ist der Verzicht auf physische Datei-Operationen (File System I/O).
+  * **Stateless** – perfekt für Docker/Kubernetes.
+  * **Schnell** – RAM statt Disk I/O.
+  * **Einfaches Rendering** – `<img src="data:image/png;base64,...">` in HTML/Markdown.
 
-* **Problem bei herkömmlichen Ansätzen:** Normalerweise werden generierte Diagramme temporär auf der Festplatte gespeichert (`temp.png`), was zu I/O-Latenzen führt und "Dateileichen" hinterlässt, die regelmäßig bereinigt werden müssen (Garbage Collection).
-* **Unsere Lösung (In-Memory Stream):** 
-    1.  Matplotlib schreibt das Diagramm in einen virtuellen Byte-Buffer im RAM (`io.BytesIO`).
-    2.  Dieser Buffer wird direkt in einen **Base64-String** encodiert.
-    3.  Der String wird als Payload an das Frontend gesendet.
-* **Vorteil:**
-    * **Stateless:** Perfekt für Cloud-Hosting (Docker/Kubernetes), da kein persistenter Speicher (Volumes) benötigt wird.
-    * **Schnelligkeit:** RAM-Zugriffe sind signifikant schneller als Festplatten-Schreibvorgänge.
-    * **Frontend-Kompatibilität:** Der Base64-String kann nativ in HTML (`<img src="data:image/png;base64,...">`) oder Markdown gerendert werden.
-          
+### Struktur
 
-###  Struktur
-
-chatbot_analytics
-
-* analytics_engine.py   # CORE: Die Logik-Klasse und Chart-Generierung
-* run.py           # DEMO: Simulations-Skript 
-* requirements.txt      # DEPS: Abhängigkeiten
-* data/                 # AUTO: Wird automatisch generiert (CSV Files)
-
+```text
+chatbot_analytics/
+├── analytics_engine.py   # Core-Logik und Chart-Generierung
+├── run_demo.py           # Demo-Skript 
+├── requirements.txt      # Abhängigkeiten (pandas, matplotlib, seaborn, numpy)
+└── data/                 # Wird automatisch generiert (CSV Files)
+```
 
 ### Installation & Ausführung
 
-1. Umgebung vorbereiten
-Installieren der exakten Abhängigkeiten für Reproduzierbarkeit:
-
+```bash
+cd chatbot_analytics
 pip install -r requirements.txt
-(Inhalt der requirements.txt: pandas, matplotlib, seaborn, numpy)
-
-2. "run.py" starten
-die Agenten-Aufrufe werden simuliert und einen HTML-Report generiert:
-
 python run_demo.py
+```
 
+Was passiert:
 
-### Was passiert im Hintergrund?
+* Engine initialisiert sich und prüft Daten.
+* Falls CSVs fehlen, werden Demo-Dateien erzeugt (`mock_sales.csv`, `mock_hr_issues.csv`).
+* Diagramme werden berechnet und gerendert.
+* Eine `result.html` wird erstellt und mit Sales- und HR-Grafiken im Browser geöffnet.
 
-* Die Engine initialisiert sich und prüft die Datenintegrität.
+### Geplante Features
 
-* Falls Dateien fehlen, wird er samt CSV-Dateien (mock_sales.csv, mock_hr_issues.csv) erstellt.
+1. **Conversational Analytics (Chat-Integration)**
+   Fragen wie *"Wie waren die Sales im letzten Quartal?"* sollen direkt im Chat eine Textantwort **plus** passendes Diagramm liefern.
 
-* Die Graphen werden berechnet und gerendert.
+2. **Dashboard Access (UI-Integration)**
+   Ein “Analytics”-Button in der Web-Oberfläche öffnet ein HTML-Dashboard mit allen Metriken.
 
-* Eine "result.html" wird erstellt und automatisch im Browser geöffnet mit Graphen von Sales und HR.
+---
 
+## Security-Testing Toolkit
 
-## Erweiterungen & Geplante Features
+Dieses Projekt enthält ein eigenständiges Security-Testing-Modul im Ordner `/security/`.
+Das Modul ist vollständig unabhängig vom Haupt-RAG-System und dient der Sicherheitsprüfung sowie der Codequalität.
 
+### Funktionen
 
-### 1. Conversational Analytics (Chat-Integration)
-Die Analytics-Engine wird direkt mit dem RAG-Backend verbunden.
-* **Ablauf:** Wenn der Nutzer im Chat Fragen stellt wie *"Wie waren die Sales im letzten Quartal?"* oder *"Was sind die häufigsten IT-Probleme?"*, erkennt der Bot diese Absicht.
-* **Output:** Der Bot antwortet nicht nur mit Text, sondern generiert **in Echtzeit** das passende Diagramm und fügt es als Bild direkt in die Chat-Blase ein.
+* **Dependency Vulnerability Scan (pip-audit)**
+  Prüft Python-Abhängigkeiten auf bekannte Sicherheitslücken und erzeugt einen detaillierten JSON-Report.
 
-### 2. Dashboard Access (UI-Integration)
-Für Nutzer, die einen schnellen Gesamtüberblick benötigen, ohne zu chatten.
-* **Feature:** Implementierung eines **"Analytics"-Buttons** auf der Chatbot-Weboberfläche.
-* **Funktion:** Ein Klick auf diesen Button öffnet eine dedizierte **HTML-Dashboard-Seite**. Auf dieser Seite werden alle verfügbaren Metriken (Sales-Kurven, HR-Statistiken) gesammelt visualisiert dargestellt.
+* **Static Code Security Analysis (bandit)**
+  Statische Analyse des Python-Codes – Erkennung unsicherer Funktionen, potenzieller Injection-Vektoren, fehlender Validierung usw.
 
+* **Endpoint Smoke Tests**
+  Testet grundlegende API-Endpunkte (`/ping`, `/chat`) auf Erreichbarkeit, Timeout-Verhalten und korrekte Fehlerbehandlung.
+
+### Ordnerstruktur
+
+```text
+security/
+├── dependency_check.py       # pip-audit wrapper + JSON report
+├── run_bandit.py             # Bandit static analysis + JSON report
+├── endpoint_smoketests.py    # HTTP smoke tests for backend endpoints
+└── README.md                 # Documentation of the security toolkit
+```
+
+### Ausführung
+
+```bash
+cd security
+python dependency_check.py
+python run_bandit.py
+python endpoint_smoketests.py
+```
+
+### Reports
+
+* `dependency_report.json`
+* `bandit_report.json`
+
+Ziel: Das Security-Modul ist ein **unabhängiges Erweiterungsmodul**, wie im Praktikum gefordert.
+Es verbessert die Softwarequalität und kann optional in CI-Pipelines integriert werden.
 
 ---
 
@@ -554,6 +649,21 @@ Example:
 * `working_hours_policy.md`
 * `travel_expense_policy.md`
 * `performance_review_policy.md`
+* `data_protection_and_it_security.md`
+* `company_overview.md`
+* `employee_rights_and_obligations.md`
+* `roles_and_career_levels.md`
+* `leadership_and_feedback_policy.md`
+* `misconduct_and_disciplinary_process.md`
+* `internal_mobility_and_training.md`
+
+Add intents in:
+
+```text
+backend/data/question_intents.md
+```
+
+(Only used by the intent layer, **not** ingested into Chroma.)
 
 ### 2. Build and start
 
@@ -567,14 +677,16 @@ docker compose up --build
 What happens:
 
 * **Ollama container starts:**
+
   * Ollama service on port **11434**
   * Download a model: `docker exec -it ollama ollama pull llama3.2:3b`
 
 * **Backend container starts:**
 
   * sets telemetry environment variables to off
-  * runs `ingest_md.py` (one-time ingestion)
+  * runs `ingest_md.py` (one-time ingestion of policies)
   * starts FastAPI on port **8000**
+  * loads `question_intents.md` into the `IntentMatcher`
   * connects to Ollama for answer generation
 
 * **Frontend container starts:**
@@ -596,9 +708,10 @@ This is a one-time setup. The model will be cached for future use.
 
 * **Frontend (chat UI):**
   [http://localhost:3000](http://localhost:3000)
-  - Professional "HR-Chat" interface
-  - Source badges and loading indicators
-  - Clean, user-friendly design
+
+  * Professional "HR-Chat" interface
+  * Source badges and loading indicators
+  * Clean, user-friendly design
 
 * **Backend API docs (Swagger UI):**
   [http://localhost:8000/docs](http://localhost:8000/docs)
@@ -651,8 +764,8 @@ For the current sample setup:
   → questions about:
 
   * number of vacation days
-  * carry-over rules
-  * vacation / remote-work policy details
+  * carry-over rules and expiry
+  * vacation vs. remote-work interactions
 
 * `celebrations.md`
   → questions about:
@@ -689,8 +802,10 @@ For the current sample setup:
   * who participates in the review
   * how ratings affect salary or bonuses
 
-* additional policies (e.g. `company_overview.md`, `employee_rights_and_obligations.md`,
-  `roles_and_career_levels.md`, `data_protection_and_it_security.md`, …)
+* `employee_rights_and_obligations.md`, `company_overview.md`,
+  `roles_and_career_levels.md`, `leadership_and_feedback_policy.md`,
+  `misconduct_and_disciplinary_process.md`, `internal_mobility_and_training.md`,
+  `data_protection_and_it_security.md`
   → questions about:
 
   * company structure and business units
@@ -698,11 +813,13 @@ For the current sample setup:
   * junior / senior / manager roles
   * leadership, feedback, misconduct and disciplinary process
   * internal mobility, training and mentoring
+  * data protection and IT security rules
 
 To extend the knowledge:
 
 1. Add new `.md` policy files under `backend/data/hr_policies/`.
-2. Restart the backend container (or re-run `ingest_md.py` locally), which will re-ingest the documents.
+2. (Optional) Add corresponding intents and example questions under `backend/data/question_intents.md`.
+3. Restart the backend container (or re-run `ingest_md.py` locally), which will re-ingest the policies and reload intents.
 
 ---
 
@@ -728,7 +845,7 @@ To extend the knowledge:
 
 ### Hydration errors (time formatting)
 
-If you see a Next.js hydration warning about timestamps, note that the app formats timestamps in UTC in `lib/time.ts` to keep server+client consistent. Do not switch back to `toLocaleTimeString` without handling timezone differences.
+If you see a Next.js hydration warning about timestamps, note that the app formats timestamps in UTC in `lib/time.ts` to keep server+client consistent. Do not switch back to `toLocaleTimeString` without handling time zones.
 
 ### Chroma telemetry warnings
 
@@ -738,19 +855,18 @@ Messages like:
 Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
 ```
 
-are harmless. To disable telemetry, we already set:
+are harmless. Telemetry is disabled via:
 
-```python
-import os
-os.environ["ANONYMIZED_TELEMETRY"] = "false"
-os.environ["CHROMA_DISABLE_TELEMETRY"] = "1"
-```
+### python
+    os.environ["ANONYMIZED_TELEMETRY"] = "false"
+    os.environ["CHROMA_DISABLE_TELEMETRY"] = "1"
 
-at the top of `ingest_md.py` and `rag.py`.
+
+in `ingest_md.py` and `rag.py`.
 
 ### Ollama not responding
 
-If answers are not using Ollama (fallback to simple formatting):
+If answers are not using Ollama (fallback text appears):
 
 * Check Ollama is running: `docker ps | grep ollama`
 * Check model is downloaded: `docker exec -it ollama ollama list`
@@ -761,25 +877,25 @@ If answers are not using Ollama (fallback to simple formatting):
 
 If you see TypeScript errors during build:
 
-* Ensure all null checks are in place (e.g., `message.sources &&`)
+* Ensure all null checks are in place (e.g., `message.sources && …`)
 * Check that all types are properly defined in `frontend/lib/types.ts`
-* Run `npm run build` locally to catch errors early
+* Run `npm run build` locally to catch errors early.
 
 ### Dark Mode not persisting
 
 If Dark Mode preference is not saved:
 
-* Check browser localStorage is enabled
-* Clear browser cache and try again
-* The preference is saved with key `darkMode` in localStorage
+* Check browser localStorage is enabled.
+* Clear browser cache and try again.
+* The preference is saved with key `darkMode` in localStorage.
 
 ### Feedback buttons not appearing
 
 If the 👍/👎 buttons don't appear after bot responses:
 
-* Ensure the backend is returning `ask_feedback: true` in the response
-* Check browser console for any JavaScript errors
-* Verify that `onReaction` prop is passed to `ChatWindow` component
+* Ensure the backend is returning `ask_feedback: true` in the response.
+* Check browser console for any JavaScript errors.
+* Verify that `onReaction` is passed correctly in `ChatWindow`.
 
 ---
 
@@ -791,4 +907,10 @@ If the 👍/👎 buttons don't appear after bot responses:
 
 ---
 
+## License
+
+This project is provided as part of a university course.
+For reuse or publication outside the course context, please clarify licensing with the course supervisor.
+
+```
 

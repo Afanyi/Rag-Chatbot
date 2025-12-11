@@ -95,6 +95,10 @@ class RAGEngine:
             return policies
 
         for path in sorted(self.docs_path.rglob("*.md")):
+
+            if path.name.lower() in {"question_intents.md"}:
+                continue
+
             try:
                 text = path.read_text(encoding="utf-8")
             except Exception:
@@ -166,14 +170,14 @@ class RAGEngine:
 
         # Sort by distance (lower = better) and filter very poor matches
         contexts.sort(key=lambda x: x.get("distance", 1.0))
-        
+
         # Filter chunks with distance > 0.8 (too poor)
         filtered_contexts = [ctx for ctx in contexts if ctx.get("distance", 1.0) < 0.8]
-        
+
         # If too few remain after filtering, take the best ones
         if len(filtered_contexts) < top_k:
             filtered_contexts = contexts[:top_k]
-        
+
         # return only the top_k
         return filtered_contexts[:top_k]
 
@@ -186,24 +190,24 @@ class RAGEngine:
         """
         if not text:
             return text
-        
+
         # Removes hash tags for titles, but keeps the text
         text = re.sub(r'^#+\s*', '', text, flags=re.MULTILINE)
-        
+
         # Cleans markdown tags (keeps the content)
         text = re.sub(r'\*\*([^*]+)\*\*', r'\1', text)  # **bold** -> bold
         text = re.sub(r'\*([^*]+)\*', r'\1', text)  # *italic* -> italic
-        
+
         # Cleans markdown links [text](url) -> text
         text = re.sub(r'\[([^\]]+)\]\([^\)]+\)', r'\1', text)
-        
+
         # Removes markdown list markers at the beginning (but keeps the content)
         text = re.sub(r'^[\s]*[-*+]\s+', '', text, flags=re.MULTILINE)
-        
+
         # Cleans multiple empty lines
         text = re.sub(r'\n{3,}', '\n\n', text)
         text = re.sub(r' {2,}', ' ', text)
-        
+
         # Removes empty lines at the beginning and end
         lines = [line for line in text.split('\n') if line.strip() or line == '']
         # Removes empty lines at the beginning
@@ -212,7 +216,7 @@ class RAGEngine:
         # Removes empty lines at the end
         while lines and not lines[-1].strip():
             lines.pop()
-        
+
         return '\n'.join(lines).strip()
 
     def _format_fallback_answer(self, question: str, contexts: List[Dict[str, Any]]) -> str:
@@ -222,25 +226,25 @@ class RAGEngine:
         """
         if not contexts:
             return "I couldn't find anything relevant in the documents."
-        
+
         # Groups chunks by source and cleans them
         chunks_by_source: Dict[str, List[str]] = {}
         source_names: List[str] = []
         seen_texts: set = set()  # To avoid duplicate texts
-        
+
         for ctx in contexts:
             meta = ctx.get("metadata") or {}
             source = meta.get("source", "unknown source")
-            
+
             # Extract only the filename (without path)
             clean_source = os.path.basename(str(source)).strip()
             clean_source = self._strip_hashes(clean_source)
             if clean_source.endswith(".md"):
                 clean_source = clean_source[:-3]
-            
+
             raw_text = ctx.get("text", "") or ""
             cleaned_text = self._clean_markdown_text(raw_text)
-            
+
             # Prevents duplicate texts
             if cleaned_text and cleaned_text not in seen_texts:
                 seen_texts.add(cleaned_text)
@@ -249,15 +253,15 @@ class RAGEngine:
                     if clean_source not in source_names:
                         source_names.append(clean_source)
                 chunks_by_source[clean_source].append(cleaned_text)
-        
+
         # Constructs the answer in a structured and natural way
         lines: List[str] = []
-        
+
         # Takes the best chunks (the first ones are the most relevant)
         all_chunks: List[str] = []
         for source_name in source_names:
             all_chunks.extend(chunks_by_source[source_name][:2])  # Max 2 chunks per source
-        
+
         # Main answer: Combines the most relevant chunks
         if all_chunks:
             main_chunk = all_chunks[0]
@@ -266,20 +270,20 @@ class RAGEngine:
             # Removes empty lines at the beginning
             main_chunk = '\n'.join([line for line in main_chunk.split('\n') if line.strip()])
             lines.append(main_chunk.strip())
-        
+
         # Adds additional details compactly (only if relevant)
         if len(all_chunks) > 1:
             additional_info = []
             main_text = '\n'.join(lines).lower()
-            
+
             for chunk in all_chunks[1:]:
                 # Extracts only important information (avoids titles and repetitions)
                 chunk_lines = chunk.split('\n')
                 for line in chunk_lines:
                     line_clean = line.strip()
                     # Ignores lines that are too short, titles, and repetitions
-                    if (line_clean and 
-                        len(line_clean) > 25 and 
+                    if (line_clean and
+                        len(line_clean) > 25 and
                         not line_clean.endswith(':') and
                         line_clean.lower() not in main_text and
                         not line_clean.startswith('#')):
@@ -288,12 +292,12 @@ class RAGEngine:
                             break
                 if len(additional_info) >= 3:
                     break
-            
+
             if additional_info:
                 lines.append("")
                 for info in additional_info:
                     lines.append(f"• {info}")
-        
+
         # Sources are not added to the text as they are already displayed as badges in the UI
         answer_text = "\n".join(lines)
         # Cleans multiple empty lines
@@ -312,25 +316,25 @@ class RAGEngine:
 
         # Removes multiple empty lines
         lines = [line.strip() for line in answer.split("\n") if line.strip()]
-        
+
         # Adds line breaks
         cleaned = []
         prev_was_heading = False
-        
+
         for i, line in enumerate(lines):
             # Recognizes titles (short lines, often in uppercase or with ":")
             is_heading = (
-                len(line) < 60 and 
-                (line.endswith(":") or line.isupper() or 
+                len(line) < 60 and
+                (line.endswith(":") or line.isupper() or
                  (i > 0 and len(lines[i-1]) > 60))
             )
-            
+
             if is_heading and not prev_was_heading and cleaned:
-                cleaned.append("")  # Empty line before a title (to avoid duplicate titles)  
-            
+                cleaned.append("")  # Empty line before a title (to avoid duplicate titles)
+
             cleaned.append(line)
             prev_was_heading = is_heading
-        
+
         return "\n".join(cleaned)
 
     def _generate_with_ollama(self, question: str, contexts: List[Dict[str, Any]]) -> Optional[str]:
@@ -348,7 +352,7 @@ class RAGEngine:
             source = meta.get("source", "unknown source")
             chunk_text = ctx.get("text", "").strip()
             source_name = os.path.basename(source)
-            
+
             # Structured context with clear source
             context_parts.append(
                 f"=== Source {idx}: {source_name} ===\n{chunk_text}\n"
@@ -397,10 +401,10 @@ ANSWER (structured, precise, factual, in English):"""
             response.raise_for_status()
             result = response.json()
             raw_answer = result.get("response", "").strip()
-            
+
             # Post-processing to improve structure
             processed_answer = self._post_process_answer(raw_answer)
-            
+
             return processed_answer
         except requests.exceptions.RequestException as e:
             # On error, it's logged, but simple concatenation continues
@@ -437,11 +441,11 @@ ANSWER (structured, precise, factual, in English):"""
 
         # Try first with Ollama, if enabled
         ollama_answer = self._generate_with_ollama(question, contexts)
-        
+
         if ollama_answer:
             # Answer generated by Ollama - more natural and structured format
             answer_text = ollama_answer.strip()
-            
+
             # Sources are not added to the text as they are already displayed as badges in the UI
         else:
             # Fallback: Formatted answer without Ollama (clean and structured)
@@ -455,7 +459,7 @@ ANSWER (structured, precise, factual, in English):"""
             meta = ctx.get("metadata") or {}
             source = meta.get("source", "unknown source")
             chunk_idx = meta.get("chunk_index", "?")
-            
+
             # Extract only the filename (without path)
             clean_source = os.path.basename(str(source)).strip()
             clean_source = self._strip_hashes(clean_source)
