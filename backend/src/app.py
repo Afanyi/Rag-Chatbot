@@ -3,7 +3,7 @@ os.environ["ANONYMIZED_TELEMETRY"] = "false"
 
 import re
 from dataclasses import dataclass, field
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Tuple
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, HTMLResponse
@@ -13,12 +13,13 @@ from pydantic import BaseModel
 
 from rag import RAGEngine
 from monitoring import MonitoringMiddleware, get_metrics, render_dashboard_html
+from intents import IntentMatcher
 
 
 app = FastAPI(
     title="Business Insight / HR RAG Chatbot",
     description="RAG backend with ChromaDB and sentence-transformers.",
-    version="1.0.0",
+    version="1.1.0",
 )
 
 # Allow frontend (Next.js) to call this API from another origin (localhost:3000)
@@ -34,6 +35,13 @@ app.add_middleware(
 app.add_middleware(MonitoringMiddleware)
 
 rag_engine = RAGEngine()
+# Intent matcher uses the same embedding model as the RAG engine
+intent_matcher = IntentMatcher(embedding_model=rag_engine.embedding_model)
+
+# Simple cache so that all paraphrases of the same intent + policy selection
+# get exactly the same answer text and sources.
+IntentCacheKey = Tuple[str, str]
+intent_answer_cache: Dict[IntentCacheKey, Dict] = {}
 
 
 class ChatRequest(BaseModel):
@@ -282,17 +290,59 @@ def chat(req: ChatRequest):
         return handle_policy_selection(user_input)
 
     if conversation_state.mode == "confirm_answer":
-        return handle_answer_confirmation(user_input)
+        # If user really answers with yes/no → handle feedback
+        if norm in {"yes", "y", "ja", "j", "1", "no", "n", "nein", "0"}:
+            return handle_answer_confirmation(user_input)
+        # Otherwise treat this as a NEW QUESTION and fall through
+        conversation_state.mode = "idle"
 
-    # Normal question flow: RAG with selected policies (or all)
+    # Normal question flow: RAG with selected policies (or all),
+    # extended with intent matching + answer caching
     policy_doc_ids = conversation_state.selected_doc_ids
 
+    # Try to match the user's question to a known intent
+    intent_def = None
+    intent_score = 0.0
+    if intent_matcher.is_enabled:
+        intent_def, intent_score = intent_matcher.match_intent(user_input)
+
+    cache_key: Optional[IntentCacheKey] = None
+    result: Dict
+
     try:
-        result = rag_engine.answer(
-            user_input,
-            top_k=5,
-            policy_doc_ids=policy_doc_ids,
-        )
+        if intent_def is not None:
+            # Build cache key based on intent id and current policy selection
+            policy_key = "ALL" if policy_doc_ids is None else ",".join(sorted(policy_doc_ids))
+            cache_key = (intent_def.intent_id, policy_key)
+
+            if cache_key in intent_answer_cache:
+                # Reuse the exact same answer and sources as before
+                result = intent_answer_cache[cache_key]
+            else:
+                # Decide which policies to use:
+                # - If the user explicitly chose policies, keep those.
+                # - Otherwise, if the intent has recommended policies, use them.
+                # - Else: use all policies.
+                effective_policy_doc_ids = policy_doc_ids
+                if effective_policy_doc_ids is None and intent_def.policy_docs:
+                    effective_policy_doc_ids = intent_def.policy_docs
+
+                canonical_question = intent_def.canonical_question or user_input
+
+                result = rag_engine.answer(
+                    canonical_question,
+                    top_k=5,
+                    policy_doc_ids=effective_policy_doc_ids,
+                )
+                # Cache for future paraphrases of the same intent + policy selection
+                intent_answer_cache[cache_key] = result
+        else:
+            # No intent match → normal RAG behaviour
+            result = rag_engine.answer(
+                user_input,
+                top_k=5,
+                policy_doc_ids=policy_doc_ids,
+            )
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(exc))
 
