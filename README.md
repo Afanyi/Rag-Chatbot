@@ -521,7 +521,7 @@ The bot confirms that a new conversation has started.
  
 **Tech Stack:** Python, Pandas, Matplotlib, Seaborn, FastAPI, Next.js
 
----
+
 
 ##  Überblick
 
@@ -535,13 +535,13 @@ Das System arbeitet als **Self-Contained Service** und ist vollständig vom RAG-
 
 Die Integration in das Hauptsystem erfolgt auf zwei Ebenen (Dual-Access-Strategy):
 
-### 1. Conversational Analytics (Chat-Integration) 💬
+### 1. Conversational Analytics (Chat-Integration) 
 Der Chatbot erkennt analytische Absichten im Gespräch.
 * **Ablauf:** Fragt der Nutzer *"Wie waren die Sales?"* oder *"Zeig mir die HR-Probleme"*, fängt ein **Backend-Interceptor** (in FastAPI) diese Anfrage ab.
 * **Ergebnis:** Die Engine generiert blitzschnell das passende Diagramm und sendet es als Markdown-Bild direkt in den Chatverlauf.
 * **Tech:** Das Frontend (Next.js) nutzt `react-markdown` mit einer speziellen Konfiguration, um die generierten Base64-Streams sicher als Bilder zu rendern.
 
-### 2. Dashboard Access (Web-UI) 📈
+### 2. Dashboard Access (Web-UI) 
 Für einen schnellen Gesamtüberblick ohne Dialog.
 * **Feature:** Ein **"Analytics"-Button** wurde in die Chat-Oberfläche integriert.
 * **Funktion:** Ein Klick öffnet ein serverseitig generiertes HTML-Dashboard (`/dashboard`), das alle wichtigen KPIs (Umsatzkurven, Ticket-Verteilungen) auf einer Seite visualisiert.
@@ -557,7 +557,7 @@ Das System nutzt einen **Dummy Data Layer**. Beim Start prüft die Engine automa
 * *Self-Healing:* Fehlen die CSV-Dateien, generiert der Algorithmus selbstständig realistische Testdaten (`mock_sales.csv`, `mock_hr_issues.csv`).
 * *Vorteil:* Die Visualisierung funktioniert garantiert, selbst wenn die Hauptdatenbank (ChromaDB) offline wäre.
 
-### 2. High-Performance "In-Memory" Processing ⚡
+### 2. High-Performance "In-Memory" Processing 
 Diagramme werden **nicht** als Dateien auf dem Server gespeichert, sondern direkt als **Base64-Stream** an das Frontend gesendet.
 
 #### Warum dieser Ansatz?
@@ -593,7 +593,7 @@ frontend/
 
 ## Installation & Demo
 
-      Integration (Docker)
+  #### Integration (Docker)
       
 Das Modul ist Teil des Backend-Containers.
 
