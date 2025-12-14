@@ -517,67 +517,91 @@ The bot confirms that a new conversation has started.
 
 ---
 
-## Chatbot Analytics & Visualization Extension
+#  Chatbot Analytics & Visualization Extension
+ 
+**Tech Stack:** Python, Pandas, Matplotlib, Seaborn, FastAPI, Next.js
 
-Tech Stack: Python, Pandas, Matplotlib, Seaborn
+---
 
-### Überblick
+##  Überblick
 
-Dieses Modul ist die Analytics-Engine des Chatbots. Es ist verantwortlich für die Analyse von Unternehmensdaten (Sales & HR) und die Generierung von visuellen Reports (Diagrammen).
+Dieses Modul ist die **Business-Intelligence-Engine** des Chatbots. Sie erweitert den reinen Text-Assistenten um die Fähigkeit, Unternehmensdaten (Sales & HR) live zu analysieren und visuelle Reports (Diagramme) in Echtzeit zu generieren.
 
-### Architektur & Design-Entscheidungen
+Das System arbeitet als **Self-Contained Service** und ist vollständig vom RAG-Retrieval-Prozess entkoppelt, um maximale Stabilität und Performance zu gewährleisten.
 
-* Die gesamte Logik ist in der Klasse `ChatbotAnalytics` gekapselt.
-  Das Hauptsystem ruft lediglich Methoden wie `get_sales_chart()` auf.
-* **Unabhängigkeit (Mocking):** Das System nutzt einen Dummy Data Layer.
-* **In-Memory Processing:** Diagramme werden nicht als Dateien auf dem Server gespeichert, sondern direkt als Base64-Stream an das Frontend gesendet.
+---
 
-#### Warum Base64-Stream?
+##  Implementierte Features & Integration
 
-* Klassische Ansätze speichern temporäre PNG-Dateien auf der Festplatte (`temp.png`) → I/O-Latenz + Dateileichen.
-* Unser Ansatz:
+Die Integration in das Hauptsystem erfolgt auf zwei Ebenen (Dual-Access-Strategy):
 
-  1. Matplotlib schreibt das Diagramm in einen Byte-Buffer im RAM (`io.BytesIO`).
-  2. Dieser Buffer wird in einen **Base64-String** encodiert.
-  3. Der String wird als Payload an das Frontend gesendet.
-* Vorteile:
+### 1. Conversational Analytics (Chat-Integration) 💬
+Der Chatbot erkennt analytische Absichten im Gespräch.
+* **Ablauf:** Fragt der Nutzer *"Wie waren die Sales?"* oder *"Zeig mir die HR-Probleme"*, fängt ein **Backend-Interceptor** (in FastAPI) diese Anfrage ab.
+* **Ergebnis:** Die Engine generiert blitzschnell das passende Diagramm und sendet es als Markdown-Bild direkt in den Chatverlauf.
+* **Tech:** Das Frontend (Next.js) nutzt `react-markdown` mit einer speziellen Konfiguration, um die generierten Base64-Streams sicher als Bilder zu rendern.
 
-  * **Stateless** – perfekt für Docker/Kubernetes.
-  * **Schnell** – RAM statt Disk I/O.
-  * **Einfaches Rendering** – `<img src="data:image/png;base64,...">` in HTML/Markdown.
+### 2. Dashboard Access (Web-UI) 📈
+Für einen schnellen Gesamtüberblick ohne Dialog.
+* **Feature:** Ein **"Analytics"-Button** wurde in die Chat-Oberfläche integriert.
+* **Funktion:** Ein Klick öffnet ein serverseitig generiertes HTML-Dashboard (`/dashboard`), das alle wichtigen KPIs (Umsatzkurven, Ticket-Verteilungen) auf einer Seite visualisiert.
 
-### Struktur
+---
+
+##  Architektur & Design-Entscheidungen
+
+Die gesamte Logik ist in der Klasse `ChatbotAnalytics` gekapselt. Das Design folgt strikten Software-Engineering-Prinzipien:
+
+### 1. Unabhängigkeit (Mocking & Self-Healing)
+Das System nutzt einen **Dummy Data Layer**. Beim Start prüft die Engine automatisch die Datenintegrität.
+* *Self-Healing:* Fehlen die CSV-Dateien, generiert der Algorithmus selbstständig realistische Testdaten (`mock_sales.csv`, `mock_hr_issues.csv`).
+* *Vorteil:* Die Visualisierung funktioniert garantiert, selbst wenn die Hauptdatenbank (ChromaDB) offline wäre.
+
+### 2. High-Performance "In-Memory" Processing ⚡
+Diagramme werden **nicht** als Dateien auf dem Server gespeichert, sondern direkt als **Base64-Stream** an das Frontend gesendet.
+
+#### Warum dieser Ansatz?
+* **Klassischer Ansatz (Bad Practice):** Speichern temporärer Dateien (`temp.png`) auf der Festplatte.
+    * *Folge:* I/O-Latenz (langsam) und "Dateileichen", die den Server zumüllen.
+* **Unser Ansatz (Best Practice):**
+    1.  `Matplotlib` schreibt das Diagramm in einen Byte-Buffer im RAM (`io.BytesIO`).
+    2.  Dieser Buffer wird direkt in einen Base64-String encodiert.
+    3.  Der String wird als Payload via API gesendet.
+* **Vorteile:**
+    * **Stateless:** Perfekt für Container-Umgebungen (Docker/Kubernetes).
+    * **Performance:** RAM-Zugriffe sind signifikant schneller als Disk-I/O.
+    * **Rendering:** Nativ kompatibel mit HTML/Markdown (`<img src="data:image/png;base64...">`).
+
+---
+
+##  Projektstruktur & Dateien
+
+Die Analytics-Komponente gliedert sich nahtlos in die bestehende Architektur ein:
 
 ```text
-chatbot_analytics/
-├── analytics_engine.py   # Core-Logik und Chart-Generierung
-├── run_demo.py           # Demo-Skript 
-├── requirements.txt      # Abhängigkeiten (pandas, matplotlib, seaborn, numpy)
-└── data/                 # Wird automatisch generiert (CSV Files)
-```
+backend/
+├── src/
+│   ├── analytics_engine.py   # CORE: Logik, Data-Gen & Chart-Rendering
+│   ├── app.py                # API: Integriert Engine & Dashboard-Route
+│   └── data/                 # AUTO: CSV-Daten (Sales & HR)
+frontend/
+├── app/
+│   ├── components/
+│   │   └── MessageBubble.tsx # UI: Markdown-Renderer für Base64-Images
+│   └── ChatPage.tsx          # UI: Integration des Analytics-Buttons
 
-### Installation & Ausführung
 
-```bash
-cd chatbot_analytics
-pip install -r requirements.txt
-python run_demo.py
-```
+## Installation & Demo
 
-Was passiert:
+      Integration (Docker)
+      
+Das Modul ist Teil des Backend-Containers.
 
-* Engine initialisiert sich und prüft Daten.
-* Falls CSVs fehlen, werden Demo-Dateien erzeugt (`mock_sales.csv`, `mock_hr_issues.csv`).
-* Diagramme werden berechnet und gerendert.
-* Eine `result.html` wird erstellt und mit Sales- und HR-Grafiken im Browser geöffnet.
+1- Container bauen: docker-compose up --build
 
-### Geplante Features
+2- Chatbot öffnen: http://localhost:3000
 
-1. **Conversational Analytics (Chat-Integration)**
-   Fragen wie *"Wie waren die Sales im letzten Quartal?"* sollen direkt im Chat eine Textantwort **plus** passendes Diagramm liefern.
-
-2. **Dashboard Access (UI-Integration)**
-   Ein “Analytics”-Button in der Web-Oberfläche öffnet ein HTML-Dashboard mit allen Metriken.
+3- Testen: Button klicken oder "Zeig mir Sales" schreiben.
 
 ---
 
