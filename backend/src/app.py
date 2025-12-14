@@ -315,7 +315,7 @@ def chat(req: ChatRequest):
         return ChatResponse(answer=msg, sources=[])
 
     # Fall B: HR / Tickets
-    if "hr" in norm or "ticket" in norm or "themen" in norm or "probleme" in norm:
+    if "hr" in norm or "ticket" in norm or "themen" in norm or "probleme" in norm or "IT" in norm:
         image_b64 = analytics.get_hr_stats_chart()
         msg = (
             "Hier ist die Verteilung der häufigsten HR- und IT-Anfragen der letzten 30 Tage:\n\n"

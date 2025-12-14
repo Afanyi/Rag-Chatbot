@@ -1,5 +1,6 @@
 'use client';
 
+import ReactMarkdown from 'react-markdown';
 import type { Message } from '../../lib/types';
 import { format } from '../../lib/time';
 
@@ -23,7 +24,50 @@ export default function MessageBubble({
   return (
     <div className={`row ${mine ? 'right' : 'left'}`}>
       <div className={`bubble ${mine ? 'mine' : 'theirs'}`}>
-        <div className="text">{message.text}</div>
+       
+
+{/* 2. Hier ist die Änderung: ReactMarkdown statt nur {message.text} */}
+        <div className="text">
+          <ReactMarkdown
+            // WICHTIG: Das erlaubt data:image URLs (Base64), die standardmäßig blockiert werden
+            urlTransform={(value) => value} 
+            components={{
+              // Wir stylen das Bild (img)
+              img: ({ node, ...props }) => {
+                // Defensive Programmierung: Wenn kein Bild da ist, nichts rendern (verhindert den Error)
+                if (!props.src) return null;
+
+                return (
+                  <img 
+                    {...props} 
+                    style={{ 
+                      maxWidth: '100%', 
+                      height: 'auto', 
+                      borderRadius: '8px', 
+                      marginTop: '10px',
+                      border: '1px solid #eee',
+                      backgroundColor: 'white' // Hilft bei transparenten Hintergründen
+                    }} 
+                    alt={props.alt || 'Analytics Chart'}
+                  />
+                );
+              },
+              // Links fett machen und in neuem Tab öffnen
+              a: ({ node, ...props }) => (
+                <a 
+                  {...props} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  style={{ textDecoration: 'underline', fontWeight: 'bold' }} 
+                />
+              )
+            }}
+          >
+            {message.text}
+          </ReactMarkdown>
+        </div>
+        {/* Ende der Änderung */}
+
         {hasSources && message.sources && (
           <div className="sources">
             <div className="sources-label">📄 Quellen:</div>
