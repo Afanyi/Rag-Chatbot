@@ -589,7 +589,7 @@ frontend/
 │   ├── components/
 │   │   └── MessageBubble.tsx # UI: Markdown-Renderer für Base64-Images
 │   └── ChatPage.tsx          # UI: Integration des Analytics-Buttons
-
+```
 
 ## Installation & Demo
 
