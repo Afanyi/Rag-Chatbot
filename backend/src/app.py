@@ -278,17 +278,17 @@ def get_dashboard():
     </head>
     <body>
         <div class="header">
-            <h1>📊 Business Insight Dashboard</h1>
+            <h1> Business Insight Dashboard</h1>
             <p>Live-Auswertung der Unternehmensdaten</p>
         </div>
         
         <div class="card">
-            <h2>💰 Umsatzentwicklung (YTD)</h2>
+            <h2> Umsatzentwicklung (YTD)</h2>
             <img src="{sales_b64}" alt="Sales Chart">
         </div>
 
         <div class="card">
-            <h2>👥 HR & IT Ticket-Verteilung</h2>
+            <h2> HR & IT Ticket-Verteilung</h2>
             <img src="{hr_b64}" alt="HR Chart">
         </div>
         <div class="footer">Generiert vom ChatN8 Analytics Modul</div>
