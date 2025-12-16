@@ -25,4 +25,8 @@ Thumbs.db
 .venv/
 __pycache__/
 
-data/chroma/
+# ChromaDB data files
+**/data/chroma/
+*.bin
+*.pickle
+*.sqlite3

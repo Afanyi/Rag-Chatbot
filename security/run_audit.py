@@ -8,11 +8,11 @@ SCRIPTS = [
 
 
 def run_all():
-    print(" Starte kompletten Security-Audit...\n")
+    print(" Starting complete Security-Audit...\n")
     for script in SCRIPTS:
         print(f"\n  Running {script} ...\n")
         subprocess.run(["python", script])
-    print("\nSecurity-Audit abgeschlossen.")
+    print("\nSecurity-Audit completed.")
 
 
 if __name__ == "__main__":

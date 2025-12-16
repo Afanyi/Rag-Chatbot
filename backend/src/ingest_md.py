@@ -13,12 +13,12 @@ from config import Config
 
 
 # === Paths ===
-BASE_DIR = Path(__file__).resolve().parent  # Projektroot, in dem auch app.py liegt
+BASE_DIR = Path(__file__).resolve().parent  # Project root, where app.py is also located
 
 DOCS_PATH = (BASE_DIR / Config.DATA_PATH / "hr_policies").resolve()
 CHROMA_PATH = (BASE_DIR / Config.CHROMA_PATH).resolve()
 
-# === Embedding Model (lokal, kein Cloud-Zwang) ===
+# === Embedding Model (local, no cloud requirement) ===
 if "/" in Config.EMBEDDING_MODEL:
     EMBEDDING_MODEL_NAME = Config.EMBEDDING_MODEL
 else:
@@ -27,17 +27,17 @@ else:
 embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
 
 
-# === Hilfsfunktionen für Markdown / Front Matter ===
+# === Helper functions for Markdown / Front Matter ===
 
 def parse_front_matter(text: str) -> Tuple[Dict[str, str], str]:
     """
-    Liest optionales YAML-ähnliches Front Matter am Anfang der Datei:
+    Reads optional YAML-like Front Matter at the beginning of the file:
     ---
     title: "XYZ"
     description: "ABC"
     ---
-    Gibt (metadata_dict, rest_text) zurück.
-    Wenn kein Front Matter vorhanden ist, metadata_dict = {}.
+    Returns (metadata_dict, rest_text).
+    If no Front Matter is present, metadata_dict = {}.
     """
     lines = text.splitlines()
     if not lines or not lines[0].strip().startswith("---"):
@@ -56,7 +56,7 @@ def parse_front_matter(text: str) -> Tuple[Dict[str, str], str]:
             meta[key.strip()] = value.strip().strip('"').strip("'")
 
     if end_idx is None:
-        # kein gültiger Abschluss, Front Matter ignorieren
+        # no valid closing, ignore Front Matter
         return {}, text
 
     rest_text = "\n".join(lines[end_idx + 1 :])
@@ -65,8 +65,8 @@ def parse_front_matter(text: str) -> Tuple[Dict[str, str], str]:
 
 def load_markdown_files(docs_path: Path) -> List[Tuple[str, str, dict]]:
     """
-    Lädt alle .md Dateien aus docs_path (rekursiv).
-    Rückgabe: Liste von (doc_id, text, metadata).
+    Loads all .md files from docs_path (recursively).
+    Returns: List of (doc_id, text, metadata).
     """
     documents: List[Tuple[str, str, dict]] = []
 
@@ -83,15 +83,15 @@ def load_markdown_files(docs_path: Path) -> List[Tuple[str, str, dict]]:
         if not text.strip():
             continue
 
-        # Front Matter parsen
+        # Parse Front Matter
         fm_meta, body = parse_front_matter(text)
 
-        doc_id = str(path.relative_to(docs_path))  # z.B. "urlaub.md" oder "hr/company_overview.md"
+        doc_id = str(path.relative_to(docs_path))  # e.g. "vacation.md" or "hr/company_overview.md"
         base_meta: Dict[str, str] = {
             "source": str(path),
             "doc_id": doc_id,
         }
-        # Front-Matter-Felder ergänzen
+        # Add Front Matter fields
         base_meta.update(fm_meta)
 
         documents.append((doc_id, body, base_meta))
@@ -101,11 +101,11 @@ def load_markdown_files(docs_path: Path) -> List[Tuple[str, str, dict]]:
 
 def simple_markdown_split(text: str, max_chars: int = 800) -> List[Tuple[str, str]]:
     """
-    Sehr einfache Chunking-Logik:
-    - Splittet grob über Überschriften / Leerzeilen
-    - Packt Zeilen bis max_chars in einen Chunk
-    - Gibt Liste von (section_title, chunk_text) zurück.
-      section_title ist z.B. "Working Hours" oder leer, falls keine Überschrift.
+    Very simple chunking logic:
+    - Splits roughly by headings / blank lines
+    - Packs lines up to max_chars into a chunk
+    - Returns list of (section_title, chunk_text).
+      section_title is e.g. "Working Hours" or empty if no heading.
     """
     lines = text.splitlines()
     chunks: List[Tuple[str, str]] = []
@@ -120,14 +120,14 @@ def simple_markdown_split(text: str, max_chars: int = 800) -> List[Tuple[str, st
     for line in lines:
         stripped = line.strip()
 
-        # Neue Sektion bei Überschrift
+        # New section on heading
         if stripped.startswith("#"):
-            # bisherigen Buffer abschließen
+            # close previous buffer
             if buffer:
                 flush_buffer()
                 buffer.clear()
 
-            # Überschrift als Titel extrahieren (ohne #)
+            # extract heading as title (without #)
             title = stripped.lstrip("#").strip()
             current_title = title
             buffer.append(stripped)
@@ -135,7 +135,7 @@ def simple_markdown_split(text: str, max_chars: int = 800) -> List[Tuple[str, st
 
         tentative = "\n".join(buffer + [line])
         if len(tentative) > max_chars and buffer:
-            # Chunk ist "voll" → flush und neu anfangen
+            # chunk is "full" → flush and start new
             flush_buffer()
             buffer.clear()
 
@@ -149,8 +149,8 @@ def simple_markdown_split(text: str, max_chars: int = 800) -> List[Tuple[str, st
 
 def get_chroma_collection():
     """
-    Erstellt oder lädt eine persistente ChromaDB-Collection für HR-Policies.
-    Optionaler Reset: Wenn ENV-Var INGEST_RESET=1 gesetzt ist, wird die Collection geleert.
+    Creates or loads a persistent ChromaDB collection for HR policies.
+    Optional reset: If ENV var INGEST_RESET=1 is set, the collection will be cleared.
     """
     CHROMA_PATH.mkdir(parents=True, exist_ok=True)
 
@@ -159,13 +159,13 @@ def get_chroma_collection():
         settings=Settings(allow_reset=True),
     )
 
-    # Optional: komplette Collection resetten, z.B. bei Schema-/Datenänderungen
+    # Optional: completely reset collection, e.g. on schema/data changes
     if os.getenv("INGEST_RESET") == "1":
-        print(f"INGEST_RESET=1 gesetzt → Collection '{Config.COLLECTION_NAME}' wird zurückgesetzt.")
+        print(f"INGEST_RESET=1 set → Collection '{Config.COLLECTION_NAME}' will be reset.")
         try:
             client.delete_collection(name=Config.COLLECTION_NAME)
         except Exception as exc:
-            print("Hinweis: Konnte bestehende Collection nicht löschen (evtl. nicht vorhanden):", exc)
+            print("Note: Could not delete existing collection (may not exist):", exc)
 
     collection = client.get_or_create_collection(
         name=Config.COLLECTION_NAME,
@@ -177,8 +177,8 @@ def get_chroma_collection():
 
 def ingest():
     """
-    Markdown-Dateien laden, in Chunks splitten, Embeddings berechnen
-    und in ChromaDB speichern.
+    Load markdown files, split into chunks, compute embeddings
+    and store in ChromaDB.
     """
     collection = get_chroma_collection()
     docs = load_markdown_files(DOCS_PATH)
