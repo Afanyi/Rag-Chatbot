@@ -26,15 +26,15 @@ export default function MessageBubble({
       <div className={`bubble ${mine ? 'mine' : 'theirs'}`}>
        
 
-{/* 2. Hier ist die Änderung: ReactMarkdown statt nur {message.text} */}
+{/* 2. Here is the change: ReactMarkdown instead of just {message.text} */}
         <div className="text">
           <ReactMarkdown
-            // WICHTIG: Das erlaubt data:image URLs (Base64), die standardmäßig blockiert werden
+            // IMPORTANT: This allows data:image URLs (Base64), which are blocked by default
             urlTransform={(value) => value} 
             components={{
-              // Wir stylen das Bild (img)
+              // We style the image (img)
               img: ({ node, ...props }) => {
-                // Defensive Programmierung: Wenn kein Bild da ist, nichts rendern (verhindert den Error)
+                // Defensive programming: If no image is present, render nothing (prevents error)
                 if (!props.src) return null;
 
                 return (
@@ -46,13 +46,13 @@ export default function MessageBubble({
                       borderRadius: '8px', 
                       marginTop: '10px',
                       border: '1px solid #eee',
-                      backgroundColor: 'white' // Hilft bei transparenten Hintergründen
+                      backgroundColor: 'white' // Helps with transparent backgrounds
                     }} 
                     alt={props.alt || 'Analytics Chart'}
                   />
                 );
               },
-              // Links fett machen und in neuem Tab öffnen
+              // Make links bold and open in new tab
               a: ({ node, ...props }) => (
                 <a 
                   {...props} 
@@ -66,7 +66,7 @@ export default function MessageBubble({
             {message.text}
           </ReactMarkdown>
         </div>
-        {/* Ende der Änderung */}
+        {/* End of change */}
 
         {hasSources && message.sources && (
           <div className="sources">

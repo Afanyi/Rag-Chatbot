@@ -9,7 +9,7 @@ services:
     ports:
       - "11434:11434"
     restart: unless-stopped
-    # Note: Après le premier démarrage, exécutez:
+    # Note: After first start, run:
     # docker exec -it ollama ollama pull llama3.2:3b
 
   backend:
@@ -23,7 +23,7 @@ services:
       LOG_DIR: "/app/logs"
       REQUEST_LOG_FILE: "/app/logs/requests.log"
       ERROR_LOG_FILE: "/app/logs/errors.log"
-      # Configuration Ollama
+      # Ollama configuration
       OLLAMA_BASE_URL: "http://ollama:11434"
       OLLAMA_MODEL: "llama3.2:3b"
       OLLAMA_ENABLED: "true"
@@ -47,7 +47,7 @@ services:
       HOSTNAME: 0.0.0.0
       NEXT_TELEMETRY_DISABLED: "1"
       NEXT_DISABLE_TURBOPACK: "1"
-      # IMPORTANT: use localhost for browser calls
+      # IMPORTANT: Use localhost for browser calls
       NEXT_PUBLIC_API_BASE_URL: "http://localhost:8000"
     ports:
       - "3000:3000"

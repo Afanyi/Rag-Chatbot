@@ -403,7 +403,7 @@ Each bot response displays **source badges** showing which documents were used:
 
 ### Loading Indicators
 
-* **Typing indicator**: "Bot schreibt..." animation during processing.
+* **Typing indicator**: "Bot is typing..." animation during processing.
 * **Spinner**: Animated spinner in the Send button.
 * **Input disabled**: Prevents multiple simultaneous requests.
 * **Smooth animations** for better visual feedback.
@@ -412,8 +412,8 @@ Each bot response displays **source badges** showing which documents were used:
 
 After each bot response, users can quickly provide feedback:
 
-* **👍 Ja** button: Indicates the answer was helpful.
-* **👎 Nein** button: Indicates the answer was not helpful.
+* **👍 Yes** button: Indicates the answer was helpful.
+* **👎 No** button: Indicates the answer was not helpful.
 * No typing required – just click a button instead of entering `yes` / `no`.
 * The frontend sends these as short “yes/no” messages to `/chat`.
 
@@ -427,8 +427,8 @@ The message input field is **automatically focused** for seamless typing:
 
 ### Professional Header
 
-* Title: “HR-Chat”.
-* Subtitle: “Fragen zu Unternehmensrichtlinien”.
+* Title: "HR-Chat".
+* Subtitle: "Questions about company policies".
 * Connection status (only when offline).
 * Dark Mode toggle (sun/moon icon).
 
@@ -450,7 +450,7 @@ If the user types:
 the backend responds with a numbered list of all policy files (`hr_policies/*.md`), including their titles (from front matter or first heading), for example:
 
 ```text
-Hier ist die Liste aller verfügbaren Policies:
+Here is the list of all available policies:
 
 1. Vacation Policy (gitlab_vacation_policy.md)
 2. Working Hours (working_hours_policy.md)
@@ -525,103 +525,103 @@ The bot confirms that a new conversation has started.
 
 ##  Überblick
 
-Dieses Modul ist die **Business-Intelligence-Engine** des Chatbots. Sie erweitert den reinen Text-Assistenten um die Fähigkeit, Unternehmensdaten (Sales & HR) live zu analysieren und visuelle Reports (Diagramme) in Echtzeit zu generieren.
+This module is the **Business Intelligence Engine** of the chatbot. It extends the pure text assistant with the ability to analyze company data (Sales & HR) live and generate visual reports (charts) in real-time.
 
-Das System arbeitet als **Self-Contained Service** und ist vollständig vom RAG-Retrieval-Prozess entkoppelt, um maximale Stabilität und Performance zu gewährleisten.
+The system works as a **Self-Contained Service** and is completely decoupled from the RAG retrieval process to ensure maximum stability and performance.
 
 ---
 
-##  Implementierte Features & Integration
+##  Implemented Features & Integration
 
-Die Integration in das Hauptsystem erfolgt auf zwei Ebenen (Dual-Access-Strategy):
+Integration into the main system occurs on two levels (Dual-Access-Strategy):
 
 ### 1. Conversational Analytics (Chat-Integration) 
-Der Chatbot erkennt analytische Absichten im Gespräch.
-* **Ablauf:** Fragt der Nutzer *"Wie waren die Sales?"* oder *"Zeig mir die HR-Probleme"*, fängt ein **Backend-Interceptor** (in FastAPI) diese Anfrage ab.
-* **Ergebnis:** Die Engine generiert blitzschnell das passende Diagramm und sendet es als Markdown-Bild direkt in den Chatverlauf.
-* **Tech:** Das Frontend (Next.js) nutzt `react-markdown` mit einer speziellen Konfiguration, um die generierten Base64-Streams sicher als Bilder zu rendern.
+The chatbot recognizes analytical intents in conversation.
+* **Process:** If the user asks *"How were the Sales?"* or *"Show me the HR problems"*, a **Backend-Interceptor** (in FastAPI) intercepts this request.
+* **Result:** The engine quickly generates the appropriate chart and sends it as a Markdown image directly into the chat history.
+* **Tech:** The frontend (Next.js) uses `react-markdown` with a special configuration to safely render the generated Base64 streams as images.
 
 ### 2. Dashboard Access (Web-UI) 
-Für einen schnellen Gesamtüberblick ohne Dialog.
-* **Feature:** Ein **"Analytics"-Button** wurde in die Chat-Oberfläche integriert.
-* **Funktion:** Ein Klick öffnet ein serverseitig generiertes HTML-Dashboard (`/dashboard`), das alle wichtigen KPIs (Umsatzkurven, Ticket-Verteilungen) auf einer Seite visualisiert.
+For a quick overall overview without dialog.
+* **Feature:** An **"Analytics"-Button** has been integrated into the chat interface.
+* **Function:** A click opens a server-generated HTML dashboard (`/dashboard`) that visualizes all important KPIs (sales curves, ticket distributions) on one page.
 
 ---
 
-##  Architektur & Design-Entscheidungen
+##  Architecture & Design Decisions
 
-Die gesamte Logik ist in der Klasse `ChatbotAnalytics` gekapselt. Das Design folgt strikten Software-Engineering-Prinzipien:
+All logic is encapsulated in the `ChatbotAnalytics` class. The design follows strict software engineering principles:
 
-### 1. Unabhängigkeit (Mocking & Self-Healing)
-Das System nutzt einen **Dummy Data Layer**. Beim Start prüft die Engine automatisch die Datenintegrität.
-* *Self-Healing:* Fehlen die CSV-Dateien, generiert der Algorithmus selbstständig realistische Testdaten (`mock_sales.csv`, `mock_hr_issues.csv`).
-* *Vorteil:* Die Visualisierung funktioniert garantiert, selbst wenn die Hauptdatenbank (ChromaDB) offline wäre.
+### 1. Independence (Mocking & Self-Healing)
+The system uses a **Dummy Data Layer**. On startup, the engine automatically checks data integrity.
+* *Self-Healing:* If CSV files are missing, the algorithm independently generates realistic test data (`mock_sales.csv`, `mock_hr_issues.csv`).
+* *Advantage:* The visualization works guaranteed, even if the main database (ChromaDB) were offline.
 
 ### 2. High-Performance "In-Memory" Processing 
-Diagramme werden **nicht** als Dateien auf dem Server gespeichert, sondern direkt als **Base64-Stream** an das Frontend gesendet.
+Charts are **not** stored as files on the server, but sent directly as **Base64-stream** to the frontend.
 
-#### Warum dieser Ansatz?
-* **Klassischer Ansatz (Bad Practice):** Speichern temporärer Dateien (`temp.png`) auf der Festplatte.
-    * *Folge:* I/O-Latenz (langsam) und "Dateileichen", die den Server zumüllen.
-* **Unser Ansatz (Best Practice):**
-    1.  `Matplotlib` schreibt das Diagramm in einen Byte-Buffer im RAM (`io.BytesIO`).
-    2.  Dieser Buffer wird direkt in einen Base64-String encodiert.
-    3.  Der String wird als Payload via API gesendet.
-* **Vorteile:**
-    * **Stateless:** Perfekt für Container-Umgebungen (Docker/Kubernetes).
-    * **Performance:** RAM-Zugriffe sind signifikant schneller als Disk-I/O.
-    * **Rendering:** Nativ kompatibel mit HTML/Markdown (`<img src="data:image/png;base64...">`).
+#### Why this approach?
+* **Classic approach (Bad Practice):** Store temporary files (`temp.png`) on disk.
+    * *Consequence:* I/O latency (slow) and "file corpses" that clutter the server.
+* **Our approach (Best Practice):**
+    1.  `Matplotlib` writes the chart to a byte buffer in RAM (`io.BytesIO`).
+    2.  This buffer is directly encoded into a Base64 string.
+    3.  The string is sent as payload via API.
+* **Advantages:**
+    * **Stateless:** Perfect for container environments (Docker/Kubernetes).
+    * **Performance:** RAM accesses are significantly faster than disk I/O.
+    * **Rendering:** Natively compatible with HTML/Markdown (`<img src="data:image/png;base64...">`).
 
 ---
 
-##  Projektstruktur & Dateien
+##  Project Structure & Files
 
-Die Analytics-Komponente gliedert sich nahtlos in die bestehende Architektur ein:
+The Analytics component integrates seamlessly into the existing architecture:
 
 ```text
 backend/
 ├── src/
-│   ├── analytics_engine.py   # CORE: Logik, Data-Gen & Chart-Rendering
-│   ├── app.py                # API: Integriert Engine & Dashboard-Route
-│   └── data/                 # AUTO: CSV-Daten (Sales & HR)
+│   ├── analytics_engine.py   # CORE: Logic, Data-Gen & Chart-Rendering
+│   ├── app.py                # API: Integrates Engine & Dashboard-Route
+│   └── data/                 # AUTO: CSV-Data (Sales & HR)
 frontend/
 ├── app/
 │   ├── components/
-│   │   └── MessageBubble.tsx # UI: Markdown-Renderer für Base64-Images
-│   └── ChatPage.tsx          # UI: Integration des Analytics-Buttons
+│   │   └── MessageBubble.tsx # UI: Markdown-Renderer for Base64-Images
+│   └── ChatPage.tsx          # UI: Integration of Analytics-Button
 ```
 
 ## Installation & Demo
 
   #### Integration (Docker)
       
-Das Modul ist Teil des Backend-Containers.
+The module is part of the backend container.
 
-1- Container bauen: docker-compose up --build
+1- Build containers: docker-compose up --build
 
-2- Chatbot öffnen: http://localhost:3000
+2- Open chatbot: http://localhost:3000
 
-3- Testen: Button klicken oder "Zeig mir Sales" schreiben.
+3- Test: Click button or type "Show me Sales".
 
 ---
 
 ## Security-Testing Toolkit
 
-Dieses Projekt enthält ein eigenständiges Security-Testing-Modul im Ordner `/security/`.
-Das Modul ist vollständig unabhängig vom Haupt-RAG-System und dient der Sicherheitsprüfung sowie der Codequalität.
+This project contains a standalone Security-Testing module in the `/security/` folder.
+The module is completely independent of the main RAG system and serves security testing as well as code quality.
 
-### Funktionen
+### Functions
 
 * **Dependency Vulnerability Scan (pip-audit)**
-  Prüft Python-Abhängigkeiten auf bekannte Sicherheitslücken und erzeugt einen detaillierten JSON-Report.
+  Checks Python dependencies for known security vulnerabilities and generates a detailed JSON report.
 
 * **Static Code Security Analysis (bandit)**
-  Statische Analyse des Python-Codes – Erkennung unsicherer Funktionen, potenzieller Injection-Vektoren, fehlender Validierung usw.
+  Static analysis of Python code – detection of unsafe functions, potential injection vectors, missing validation, etc.
 
 * **Endpoint Smoke Tests**
-  Testet grundlegende API-Endpunkte (`/ping`, `/chat`) auf Erreichbarkeit, Timeout-Verhalten und korrekte Fehlerbehandlung.
+  Tests basic API endpoints (`/ping`, `/chat`) for availability, timeout behavior and correct error handling.
 
-### Ordnerstruktur
+### Folder Structure
 
 ```text
 security/
@@ -631,7 +631,7 @@ security/
 └── README.md                 # Documentation of the security toolkit
 ```
 
-### Ausführung
+### Execution
 
 ```bash
 cd security
@@ -645,8 +645,8 @@ python endpoint_smoketests.py
 * `dependency_report.json`
 * `bandit_report.json`
 
-Ziel: Das Security-Modul ist ein **unabhängiges Erweiterungsmodul**, wie im Praktikum gefordert.
-Es verbessert die Softwarequalität und kann optional in CI-Pipelines integriert werden.
+Goal: The Security module is an **independent extension module**, as required in the practical course.
+It improves software quality and can optionally be integrated into CI pipelines.
 
 ---
 

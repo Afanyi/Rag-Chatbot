@@ -1,35 +1,35 @@
 # 🔒 Security Toolkit
 
-Ce dossier contient les outils de sécurité pour analyser et tester le projet.
+This folder contains security tools to analyze and test the project.
 
-## 📋 Vue d'ensemble
+## 📋 Overview
 
-| Script | Objectif | Sortie |
-|--------|----------|--------|
-| `dependency_check.py` | Analyse des vulnérabilités des dépendances Python | `dependency_report.json` |
-| `run_bandit.py` | Analyse statique de sécurité du code Python | `bandit_report.json` |
-| `endpoint_smoketests.py` | Tests de base des endpoints API | Sortie console |
+| Script | Purpose | Output |
+|--------|---------|--------|
+| `dependency_check.py` | Analysis of Python dependency vulnerabilities | `dependency_report.json` |
+| `run_bandit.py` | Static security analysis of Python code | `bandit_report.json` |
+| `endpoint_smoketests.py` | Basic API endpoint tests | Console output |
 
 ---
 
-## 🔍 Scripts détaillés
+## 🔍 Detailed Scripts
 
 ### 1. dependency_check.py
 
-**Objectif :** Analyse des vulnérabilités des dépendances Python installées
+**Purpose:** Analysis of installed Python dependency vulnerabilities
 
-**Fonctionnement :**
-1. Vérifie si `pip-audit` est installé
-2. Scanne toutes les dépendances Python
-3. Génère un rapport JSON des vulnérabilités
-4. Affiche un résumé dans le terminal
+**How it works:**
+1. Checks if `pip-audit` is installed
+2. Scans all Python dependencies
+3. Generates a JSON report of vulnerabilities
+4. Displays a summary in the terminal
 
-**Utilisation :**
+**Usage:**
 ```bash
 python dependency_check.py
 ```
 
-**Prérequis :**
+**Prerequisites:**
 ```bash
 pip install pip-audit
 ```
@@ -38,21 +38,21 @@ pip install pip-audit
 
 ### 2. run_bandit.py
 
-**Objectif :** Analyse statique de sécurité du code Python
+**Purpose:** Static security analysis of Python code
 
-**Détecte :**
-- Fonctions dangereuses (`eval`, `pickle`, etc.)
-- Secrets codés en dur
-- Entrées utilisateur non protégées
-- Opérations système risquées
-- Imports problématiques
+**Detects:**
+- Dangerous functions (`eval`, `pickle`, etc.)
+- Hard-coded secrets
+- Unprotected user inputs
+- Risky system operations
+- Problematic imports
 
-**Utilisation :**
+**Usage:**
 ```bash
 python run_bandit.py
 ```
 
-**Commande exécutée :**
+**Command executed:**
 ```bash
 bandit -r . -f json -o bandit_report.json
 ```
@@ -61,47 +61,47 @@ bandit -r . -f json -o bandit_report.json
 
 ### 3. endpoint_smoketests.py
 
-**Objectif :** Tests de base pour vérifier le bon fonctionnement de l'API
+**Purpose:** Basic tests to verify API functionality
 
-**Tests effectués :**
-- **GET /ping** : Vérification que le serveur répond
-- **POST /message** : Test avec données invalides
+**Tests performed:**
+- **GET /ping** : Verify that the server responds
+- **POST /message** : Test with invalid data
 
-**Utilisation :**
+**Usage:**
 ```bash
 python endpoint_smoketests.py
 ```
 
-**Configuration :**
-Modifier `BASE_URL` selon votre environnement (défaut: `http://localhost:3000`)
+**Configuration:**
+Modify `BASE_URL` according to your environment (default: `http://localhost:3000`)
 
 ---
 
-## 🚀 Exécution complète
+## 🚀 Complete Execution
 
-Pour lancer tous les tests de sécurité :
+To run all security tests:
 
 ```bash
-# 1. Analyse des dépendances
+# 1. Dependency analysis
 python dependency_check.py
 
-# 2. Analyse du code
+# 2. Code analysis
 python run_bandit.py
 
-# 3. Tests des endpoints
+# 3. Endpoint tests
 python endpoint_smoketests.py
 ```
 
-## 📊 Rapports générés
+## 📊 Generated Reports
 
-| Fichier | Contenu |
-|---------|----------|
-| `dependency_report.json` | Vulnérabilités des dépendances Python |
-| `bandit_report.json` | Problèmes de sécurité dans le code |
+| File | Content |
+|------|---------|
+| `dependency_report.json` | Python dependency vulnerabilities |
+| `bandit_report.json` | Security issues in code |
 
-## 🔧 Intégration CI/CD
+## 🔧 CI/CD Integration
 
-Ces scripts peuvent être intégrés dans GitLab CI/CD pour des vérifications automatiques :
+These scripts can be integrated into GitLab CI/CD for automatic checks:
 
 ```yaml
 security_check:
@@ -115,8 +115,8 @@ security_check:
       - security/*.json
 ```
 
-## ⚠️ Notes importantes
+## ⚠️ Important Notes
 
-- Les scripts sont conçus pour être simples et facilement extensibles
-- Assurez-vous que le backend est démarré avant d'exécuter les smoke tests
-- Les rapports JSON peuvent être intégrés dans des outils de monitoring de sécurité
+- Scripts are designed to be simple and easily extensible
+- Make sure the backend is started before running smoke tests
+- JSON reports can be integrated into security monitoring tools
